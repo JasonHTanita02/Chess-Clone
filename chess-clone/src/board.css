@@ -1,0 +1,29 @@
+.Chess-Board{
+    display: grid;
+    grid-template-columns: repeat(8, 8fr);
+    grid-template-rows: repeat(8, 8fr);
+    grid-gap: 10px;
+    background-color: #2196F3;
+    padding: 10px;
+}
+
+
+.chessSquare{
+  background-color: rgba(255, 255, 255, 0.8);
+  text-align: center;
+  padding: 20px 0;
+  font-size: 30px;
+  padding: 5px;
+  position:relative;
+}
+
+.moveBubble{
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%; 
+  width: 20px;
+  height: 20px;
+  background-color: green
+}
