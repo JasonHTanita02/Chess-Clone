@@ -1,4 +1,4 @@
-import {createInitialBoard, newBoard, validMoves, selectedSquare} from './board.js'
+import {createInitialBoard, newBoard, validMoves, selectedSquare, findLegalMoves, hasNoLegalMoves} from './board.js'
 import './board.css'
 import React, {useState} from 'react'
 import { Piece } from "@chessire/pieces"; // Default import also works
@@ -44,23 +44,44 @@ export function CreateBoard(){
     const [board ,setBoard] = useState(createInitialBoard())
     const [selectedPos, setSelectedPos] = useState(null)
     const [currentTurn, setCurrentTurn] = useState('White')
+    const [gameState, setGameState] = useState('PLAYING')
     
-    const bubbles = selectedPos ? validMoves(board, board[selectedPos.row][selectedPos.col].color, selectedPos.row, selectedPos.col): []
+    const selectedPiece = selectedPos ? board[selectedPos.row]?.[selectedPos.col] : null
+    const bubbles = (selectedPiece && selectedPiece.color === currentTurn) ? findLegalMoves(board, currentTurn, selectedPos.row, selectedPos.col): []
 
     function handleSelectedSquare(row, col){
+        if (gameState !== 'PLAYING'){
+            return;
+        }
         const result = selectedSquare(board, currentTurn, selectedPos, row, col);
-
+        
         const {newPos, newBoardState, newTurn} = result
 
         setSelectedPos(newPos)
         setBoard(newBoardState)
         setCurrentTurn(newTurn)
-    }
+        const status = hasNoLegalMoves(newBoardState, newTurn)
+
+        if (status !== 'PLAYING'){
+            setGameState(status)
+        }
+
+    }   
 
 
 
     return(
         <>
+        {gameState === 'CHECKMATE' && (
+        <div className="game-over-banner">
+            Checkmate! {currentTurn === 'White' ? 'Black' : 'White'} Wins!
+        </div>
+        )}
+        {gameState === 'STALEMATE' && (
+        <div className="game-over-banner">
+            Stalemate! The game ends in a Draw.
+        </div>
+        )}
             <div className = "Chess-Board">
                 {board.map((row, rowIndex) => (
                     <React.Fragment key={rowIndex}>
