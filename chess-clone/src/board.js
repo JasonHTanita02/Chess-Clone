@@ -22,7 +22,7 @@ export function selectedSquare(board, currentTurn, selectedPos, row, col){
       const piece = board[row][col]
 
       if (piece && piece.color === currentTurn){
-         console.log("legal moves: ", findLegalMoves(board, piece.color, row, col))
+         // console.log("legal moves: ", findLegalMoves(board, piece.color, row, col))
          return{
             newPos: {row: row, col: col},
             newBoardState: board,
@@ -131,9 +131,6 @@ export function walkDirection(board, color, row, col, rowDelta, colDelta){
 export function pawnMoves(board, color, row, col){
    const validPos = []
    if (color === 'Black'){
-      if (row === 7){
-         return validPos
-      }
       let r = row + 1
       // if a piece doesnt exists in front of the pawn
       if (!board[r][col]){
@@ -174,9 +171,6 @@ export function pawnMoves(board, color, row, col){
    }
 
    if (color === 'White'){
-      if (row === 0){
-         return validPos
-      }
       let r = row - 1 
       // if a piece doesnt exists in front of the pawn
       if (!board[r][col]){
@@ -286,6 +280,8 @@ export function kingMoves(board, color, row, col){
    for (const [rowDelta, colDelta] of directions){
       validPos = validPos.concat(jumpDirection(board, color, row, col, rowDelta, colDelta))
    }
+
+   // Above has all 8 directions of kings movement.
    return validPos
 }
 
@@ -376,6 +372,14 @@ export function isKingInCheck(board, color){
       }
    }
 
+   const kingThreats = kingMoves(board, color, row, col)
+   for (const move of kingThreats){
+      const piece = board[move.row][move.col]
+      if (piece && piece.color === enemyColor && piece.piece === 'king'){
+         return true
+      }
+   }
+
    return false
 
 
@@ -393,7 +397,6 @@ export function findKing(board, kingColor){
          }
 
          if (piece.piece === 'king' && piece.color === kingColor){
-            console.log(kingColor, "kings position is at row: ", x, " y: ", y)
             return {
                row: x,
                col: y
@@ -441,3 +444,58 @@ export function hasNoLegalMoves(board, color){
 }
 
 
+export function pawnPromotion(board, color, row, col){
+   const piece = board[row][col]
+
+   if (piece && piece.piece === 'pawn'){
+      if (color === 'Black' && row === 7){
+         return {
+            row: row,
+            col: col
+         }
+      }
+      if (color === 'White' && row === 0){
+         return {
+            row: row,
+            col: col
+         }
+      }
+   }
+   return null
+}
+
+export function applyPromotion(board, promotionSquare, currentTurn, chosenPiece){
+   const flipTurns = {
+      'White': 'Black',
+      'Black': 'White'
+   }
+
+      
+   const {row, col} = promotionSquare
+
+   const boardCopy = board.map(r=> [...r])
+
+   //update board
+
+   boardCopy[row][col] = {
+      color: currentTurn,
+      piece: chosenPiece
+   }
+
+   const nextTurn = flipTurns[currentTurn]
+   const nextGameState = hasNoLegalMoves(boardCopy, nextTurn)
+
+   return {
+      boardCopy,
+      nextTurn,
+      nextGameState
+   }
+}
+
+export function castle(){
+
+}
+
+function canCastle(){
+   
+}

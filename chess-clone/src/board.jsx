@@ -1,4 +1,4 @@
-import {createInitialBoard, newBoard, validMoves, selectedSquare, findLegalMoves, hasNoLegalMoves} from './board.js'
+import {createInitialBoard, newBoard, validMoves, selectedSquare, findLegalMoves, hasNoLegalMoves, pawnPromotion, applyPromotion} from './board.js'
 import './board.css'
 import React, {useState} from 'react'
 import { Piece } from "@chessire/pieces"; // Default import also works
@@ -45,26 +45,47 @@ export function CreateBoard(){
     const [selectedPos, setSelectedPos] = useState(null)
     const [currentTurn, setCurrentTurn] = useState('White')
     const [gameState, setGameState] = useState('PLAYING')
+    const [promotionSquare, setPromotionSquare] = useState(null)
+
     
     const selectedPiece = selectedPos ? board[selectedPos.row]?.[selectedPos.col] : null
     const bubbles = (selectedPiece && selectedPiece.color === currentTurn) ? findLegalMoves(board, currentTurn, selectedPos.row, selectedPos.col): []
 
+    function handlePromotionChoice(chosenPiece){
+        const {boardCopy, nextTurn, nextGameState} = applyPromotion(board, promotionSquare, currentTurn, chosenPiece)
+
+        setBoard(boardCopy)
+        setCurrentTurn(nextTurn)
+        setGameState(nextGameState)
+        setPromotionSquare(null)
+    }
+
     function handleSelectedSquare(row, col){
-        if (gameState !== 'PLAYING'){
+        if (gameState !== 'PLAYING' || promotionSquare !== null){
             return;
         }
+
         const result = selectedSquare(board, currentTurn, selectedPos, row, col);
         
-        const {newPos, newBoardState, newTurn} = result
 
+        const {newPos, newBoardState, newTurn} = result
+        
+        const pendingPromotion = pawnPromotion(newBoardState, currentTurn, row, col)
+        // Call promotionSquare on piece, if null continue else suspend board state
+        
+    
         setSelectedPos(newPos)
         setBoard(newBoardState)
+
+        if (pendingPromotion){
+            setPromotionSquare(pendingPromotion)
+            return
+        }
+        // Doesnt reach here, pending promotion works as intended
         setCurrentTurn(newTurn)
         const status = hasNoLegalMoves(newBoardState, newTurn)
 
-        if (status !== 'PLAYING'){
-            setGameState(status)
-        }
+        setGameState(status)
 
     }   
 
@@ -80,6 +101,17 @@ export function CreateBoard(){
         {gameState === 'STALEMATE' && (
         <div className="game-over-banner">
             Stalemate! The game ends in a Draw.
+        </div>
+        )}
+
+        {/* Promotion Modal - Only shows when promotionSquare has a value */}
+        {promotionSquare !== null && (
+        <div className="promotion-overlay">
+            <h3>Choose Promotion:</h3>
+            <button onClick={() => handlePromotionChoice('queen')}>Queen</button>
+            <button onClick={() => handlePromotionChoice('rook')}>Rook</button>
+            <button onClick={() => handlePromotionChoice('bishop')}>Bishop</button>
+            <button onClick={() => handlePromotionChoice('knight')}>Knight</button>
         </div>
         )}
             <div className = "Chess-Board">
