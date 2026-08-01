@@ -46,7 +46,7 @@ export function CreateBoard(){
     const [currentTurn, setCurrentTurn] = useState('White')
     const [gameState, setGameState] = useState('PLAYING')
     const [promotionSquare, setPromotionSquare] = useState(null)
-
+    const [enPassantTarget, setEnPassantTarget] = useState(null)
     
     const selectedPiece = selectedPos ? board[selectedPos.row]?.[selectedPos.col] : null
     const bubbles = (selectedPiece && selectedPiece.color === currentTurn) ? findLegalMoves(board, currentTurn, selectedPos.row, selectedPos.col): []

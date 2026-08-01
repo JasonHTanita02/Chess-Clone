@@ -133,92 +133,59 @@ export function walkDirection(board, color, row, col, rowDelta, colDelta){
    return validPos
 }
 
-export function pawnMoves(board, color, row, col){
+
+// refactor pawnMoves
+export function pawnMoves(board, color, row, col, enPassant){
    const validPos = []
-   if (color === 'Black'){
-      let r = row + 1
-      // if a piece doesnt exists in front of the pawn
-      if (!board[r][col]){
-         validPos.push({
+   const enemyColor = color === 'White' ? 'Black' : 'White'
+   let r = color === 'White' ? row - 1 : row + 1
+   let left = col - 1
+   let right = col + 1
+
+   // if a piece doesnt exists in front of the pawn
+   if (!board[r][col]){
+      validPos.push({
          row: r,
          col: col
-      })   
-         if (row === 1){
-            if (!board[r+1][col]){
-               validPos.push({
-                  row: r+1,
-                  col: col
-               })
-            }
-         }
-      }       
-
-      let left = col - 1
-      let right = col + 1
-
-      if (left >= 0){
-         if (board[r][left] && board[r][left].color === "White"){
+      })
+      if (row === 1 && color === 'Black'){
+         if (!board[r+1][col]){
             validPos.push({
-               row: r,
-               col : left
+               row: r+1,
+               col: col
+            })
+         }
+      }  
+      if (row === 6 && color === 'White'){
+         if (!board[r-1][col]){
+            validPos.push({
+               row: r-1,
+               col: col
             })
          }
       }
-      if (right <= 7){
-         if (board[r][right] && board[r][right].color === "White"){
-            validPos.push({
-               row: r,
-               col: right
-            })
-         }
-      }
-      return validPos
-   }
-
-   if (color === 'White'){
-      let r = row - 1 
-      // if a piece doesnt exists in front of the pawn
-      if (!board[r][col]){
-         validPos.push({
-         row: r,
-         col: col
-      })   
-         if (row === 6){
-            if (!board[r-1][col]){
-               validPos.push({
-                  row: r-1,
-                  col: col
-               })
-            }
-         }
-      }
-      
-
-
-      let left = col - 1
-      let right = col + 1
-
-      if (left >= 0){
-         if (board[r][left] && board[r][left].color === "Black"){
-            validPos.push({
-               row: r,
-               col : left
-            })
-         }
-      }
-      if (right <= 7){
-         if (board[r][right] && board[r][right].color === "Black"){
-            validPos.push({
-               row: r,
-               col: right
-            })
-         }
-      }
-      return validPos
-   }
+   } 
    
+   if (left >= 0){
+         if (board[r][left] && board[r][left].color === enemyColor){
+            validPos.push({
+               row: r,
+               col : left
+            })
+         }
+      }
+   if (right <= 7){
+      if (board[r][right] && board[r][right].color === enemyColor){
+         validPos.push({
+            row: r,
+            col: right
+         })
+      }
+   }
 
+   return validPos
 }
+
 
 export function slidingMoves(board, color, row, col, directions){
    let validPos = []
