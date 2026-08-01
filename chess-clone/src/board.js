@@ -4,10 +4,10 @@ export function createInitialBoard() {
    const backRank = ['rook', 'knight', 'bishop', 'queen', 'king', 'bishop', 'knight', 'rook']
 
    for (let col = 0; col < 8; col++){
-      board[0][col] = {color: 'Black', piece: backRank[col]}
-      board[1][col] = {color: 'Black', piece: "pawn"}
-      board[6][col] = {color: 'White', piece: 'pawn'}
-      board[7][col] = {color: 'White', piece: backRank[col]}
+      board[0][col] = {color: 'Black', piece: backRank[col], hasMoved: false}
+      board[1][col] = {color: 'Black', piece: "pawn", hasMoved: false}
+      board[6][col] = {color: 'White', piece: 'pawn', hasMoved: false}
+      board[7][col] = {color: 'White', piece: backRank[col], hasMoved: false}
    }
    return board
 }
@@ -50,6 +50,20 @@ export function selectedSquare(board, currentTurn, selectedPos, row, col){
       const piece = board[row][col]
 
       //If user selects a different piece but same color
+
+      const viableMoves = findLegalMoves(board, currentTurn, selectedPos.row, selectedPos.col)
+      if (viableMoves.some(moves=>moves.row === row && moves.col === col)){
+         const updatedBoard = newBoard(board, selectedPos.row, selectedPos.col, row, col)
+         board[selectedPos.row][selectedPos.col].hasMoved = true
+         // console.log(board[selectedPos.row][selectedPos.col])
+         return {
+            newPos: null,
+            newBoardState: updatedBoard,
+            newTurn: flipTurns[currentTurn]
+         }
+      }
+
+
       if (piece && piece.color === currentTurn){
          return{
             newPos: {row: row, col: col},
@@ -58,16 +72,7 @@ export function selectedSquare(board, currentTurn, selectedPos, row, col){
          }
       }
 
-      const viableMoves = findLegalMoves(board, currentTurn, selectedPos.row, selectedPos.col)
-      if (viableMoves.some(moves=>moves.row === row && moves.col === col)){
-         const updatedBoard = newBoard(board, selectedPos.row, selectedPos.col, row, col)
-         return {
-            newPos: null,
-            newBoardState: updatedBoard,
-            newTurn: flipTurns[currentTurn]
-         }
-      }
-
+   
       return {
          newPos: null,
          newBoardState: board,
@@ -264,6 +269,61 @@ export function knightMoves(board, color, row,col){
    return validPos
 }
 
+export function getCastleMoves(board, color, row, col){
+   const king = board[row][col]
+   const validPos = []
+
+   // King cant be in check and hasnt moved yet
+
+   if (king && !isKingInCheck(board, color) && !king.hasMoved){
+      //Kingside Castling
+      const shortRook = board[row][7]
+      //Rook exists, hasnt moved, and is our color
+      if (shortRook && !shortRook.hasMoved && shortRook.piece === 'rook' && shortRook.color === color){
+         if (!board[row][5] && !board[row][6]){
+            const tempBoard5 = newBoard(board, row, col, row, 5)
+            const tempBoard6 = newBoard(board, row, col, row, 6)
+
+            //Above simulates the two positions that the king would 'move'
+
+            //Cant allow king to walk through a check
+
+            if (!isKingInCheck(tempBoard5, color) && !isKingInCheck(tempBoard6, color)){
+               validPos.push({
+                  row: row,
+                  col: 6
+               },
+               {
+                  row: row,
+                  col: 7
+               })
+            }
+         }
+      }
+
+      const longRook = board[row][0]
+
+      if (longRook && longRook.piece === 'rook' && longRook.color === color && !longRook.hasMoved){
+         if (!board[row][1] && !board[row][2] && !board[row][3]){
+            const tempBoard2 = newBoard(board, row, col, row, 2)
+            const tempBoard3 = newBoard(board, row, col, row, 3)
+
+            if (!isKingInCheck(tempBoard2, color) && !isKingInCheck(tempBoard3, color)){
+               validPos.push({
+                  row: row,
+                  col: 2
+               },
+               {
+                  row: row,
+                  col: 0
+               })
+            }
+         }
+      }
+   }
+   return validPos
+}
+
 export function kingMoves(board, color, row, col){
    let validPos = []
    const directions = [
@@ -281,7 +341,6 @@ export function kingMoves(board, color, row, col){
       validPos = validPos.concat(jumpDirection(board, color, row, col, rowDelta, colDelta))
    }
 
-   // Above has all 8 directions of kings movement.
    return validPos
 }
 
@@ -303,7 +362,11 @@ export function validMoves(board, color, row, col){
       case 'knight':
          return knightMoves(board, color, row, col);
       case 'king':
-         return kingMoves(board, color, row, col);
+         let validPos = kingMoves(board,color,row,col)
+         validPos = validPos.concat(getCastleMoves(board, color, row, col))
+         console.log("castle moves:" ,getCastleMoves(board, color, row, col))
+         console.log("king legal moves:", validPos)
+         return validPos
       case 'pawn':
          return pawnMoves(board, color, row, col);
    }
@@ -313,8 +376,33 @@ export function newBoard(board, oldRow, oldCol, newRow, newCol){
    const currPiece = board[oldRow][oldCol]
    const new_board = board.map(row => [...row])
 
+   const movedPiece = { ...currPiece, hasMoved: true }
+
+
+
+   //if king was moved and it changed two positions col
+   if (currPiece.piece === 'king' && Math.abs(oldCol - newCol) >= 2){
+
+      new_board[oldRow][oldCol] = null
+      //short side castle
+      if (newCol >= 6){
+         const rook = new_board[oldRow][7]
+         new_board[oldRow][7] = null
+         new_board[oldRow][6] = movedPiece
+         new_board[oldRow][5] = {... rook, hasMoved: true}
+         return new_board
+      } else if (newCol <= 2){
+         const rook = new_board[oldRow][0]
+         new_board[oldRow][0] = null
+         new_board[oldRow][2] = movedPiece
+         new_board[oldRow][3] = {... rook, hasMoved: true}
+         return new_board
+      }
+   }
+
    new_board[oldRow][oldCol] = null
-   new_board[newRow][newCol] = currPiece
+   new_board[newRow][newCol] = movedPiece
+
    return new_board
 }
 
@@ -492,10 +580,3 @@ export function applyPromotion(board, promotionSquare, currentTurn, chosenPiece)
    }
 }
 
-export function castle(){
-
-}
-
-function canCastle(){
-   
-}
