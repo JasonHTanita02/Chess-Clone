@@ -49,7 +49,7 @@ export function CreateBoard(){
     const [enPassantTarget, setEnPassantTarget] = useState(null)
     
     const selectedPiece = selectedPos ? board[selectedPos.row]?.[selectedPos.col] : null
-    const bubbles = (selectedPiece && selectedPiece.color === currentTurn) ? findLegalMoves(board, currentTurn, selectedPos.row, selectedPos.col): []
+    const bubbles = (selectedPiece && selectedPiece.color === currentTurn) ? findLegalMoves(board, currentTurn, selectedPos.row, selectedPos.col, enPassantTarget): []
 
     function handlePromotionChoice(chosenPiece){
         const {boardCopy, nextTurn, nextGameState} = applyPromotion(board, promotionSquare, currentTurn, chosenPiece)
@@ -65,11 +65,26 @@ export function CreateBoard(){
             return;
         }
 
-        const result = selectedSquare(board, currentTurn, selectedPos, row, col);
+        const movingPiece = selectedPos ? board[selectedPos.row][selectedPos.col] : null
         
-
+        const result = selectedSquare(board, currentTurn, selectedPos, row, col, enPassantTarget);
+        
         const {newPos, newBoardState, newTurn} = result
         
+        if (newBoardState !== board && selectedPos){
+            let nextEnPassantTarget = null
+
+            if(movingPiece && movingPiece.piece === 'pawn' && Math.abs(row - selectedPos.row) === 2){
+                const skippedRow = (selectedPos.row + row) / 2
+                nextEnPassantTarget = {
+                    row: skippedRow,
+                    col: col
+                }
+            }
+            setEnPassantTarget(nextEnPassantTarget)
+        }
+
+
         const pendingPromotion = pawnPromotion(newBoardState, currentTurn, row, col)
         // Call promotionSquare on piece, if null continue else suspend board state
         
@@ -83,7 +98,7 @@ export function CreateBoard(){
         }
         // Doesnt reach here, pending promotion works as intended
         setCurrentTurn(newTurn)
-        const status = hasNoLegalMoves(newBoardState, newTurn)
+        const status = hasNoLegalMoves(newBoardState, newTurn, enPassantTarget)
 
         setGameState(status)
 

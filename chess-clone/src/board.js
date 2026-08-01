@@ -12,7 +12,7 @@ export function createInitialBoard() {
    return board
 }
 
-export function selectedSquare(board, currentTurn, selectedPos, row, col){
+export function selectedSquare(board, currentTurn, selectedPos, row, col, enPassantTarget){
    const flipTurns = {
         White: 'Black',
         Black: 'White'
@@ -51,7 +51,7 @@ export function selectedSquare(board, currentTurn, selectedPos, row, col){
 
       //If user selects a different piece but same color
 
-      const viableMoves = findLegalMoves(board, currentTurn, selectedPos.row, selectedPos.col)
+      const viableMoves = findLegalMoves(board, currentTurn, selectedPos.row, selectedPos.col, enPassantTarget)
       if (viableMoves.some(moves=>moves.row === row && moves.col === col)){
          const updatedBoard = newBoard(board, selectedPos.row, selectedPos.col, row, col)
          board[selectedPos.row][selectedPos.col].hasMoved = true
@@ -183,6 +183,20 @@ export function pawnMoves(board, color, row, col, enPassant){
       }
    }
 
+
+   if (enPassant){ // {row: row, col: col}
+      const isCorrectRow = (color === 'White' && row === 3) || (color === 'Black' && row === 4)
+      const isAdjacentCol = Math.abs(col - enPassant.col) === 1 // 1 distance in col
+      if (isCorrectRow && isAdjacentCol){
+         validPos.push({
+         row: enPassant.row,
+         col: enPassant.col,
+         isEnPassant: true
+      })
+      }
+      
+   }
+
    return validPos
 }
 
@@ -311,7 +325,7 @@ export function kingMoves(board, color, row, col){
    return validPos
 }
 
-export function validMoves(board, color, row, col){
+export function validMoves(board, color, row, col, enPassant){
 
    const piece = board[row][col]
 
@@ -331,11 +345,9 @@ export function validMoves(board, color, row, col){
       case 'king':
          let validPos = kingMoves(board,color,row,col)
          validPos = validPos.concat(getCastleMoves(board, color, row, col))
-         console.log("castle moves:" ,getCastleMoves(board, color, row, col))
-         console.log("king legal moves:", validPos)
          return validPos
       case 'pawn':
-         return pawnMoves(board, color, row, col);
+         return pawnMoves(board, color, row, col, enPassant);
    }
 }
 
@@ -365,6 +377,13 @@ export function newBoard(board, oldRow, oldCol, newRow, newCol){
          new_board[oldRow][3] = {... rook, hasMoved: true}
          return new_board
       }
+   }
+
+   //En Passant capture
+   //If pawn can capture on new diagonal and there is no piece there
+   if (currPiece.piece === 'pawn' && oldCol != newCol && !board[newRow][newCol]){
+      const capturedPawnRow = currPiece.color === 'White' ? newRow + 1 : newRow - 1
+      new_board[capturedPawnRow][newCol] = null
    }
 
    new_board[oldRow][oldCol] = null
@@ -462,8 +481,8 @@ export function findKing(board, kingColor){
 }
 
 
-export function findLegalMoves(board, color, row, col){
-   const moves = validMoves(board, color, row, col)  
+export function findLegalMoves(board, color, row, col, enPassant){
+   const moves = validMoves(board, color, row, col, enPassant)  
    const legalMoves = []
    for (const move of moves){
       const {row: newRow, col: newCol} = move
@@ -478,13 +497,13 @@ export function findLegalMoves(board, color, row, col){
    return legalMoves
 }
 
-export function hasNoLegalMoves(board, color){
+export function hasNoLegalMoves(board, color, enPassant){
    let legalMoves = 0
    for (let x = 0; x <= 7; x++){
       for (let y = 0; y <= 7; y++){
          const piece = board[x][y]
          if (piece && piece.color === color){
-            legalMoves += (findLegalMoves(board, color, x, y).length)
+            legalMoves += (findLegalMoves(board, color, x, y, enPassant).length)
          }
       }
    }
