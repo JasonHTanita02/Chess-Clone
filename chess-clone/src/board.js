@@ -1,3 +1,12 @@
+import moveSound from './assets/audio/chessMove.mp3'
+import castleSound from './assets/audio/castle.mp3'
+import checkSound from './assets/audio/check.mp3'
+import captureSound from './assets/audio/chessCapture.mp3'
+import startSound from './assets/audio/game-start.mp3'
+import endSound from './assets/audio/game-end.mp3'
+import promotionSound from './assets/audio/promotion.mp3'
+import invalidSound from './assets/audio/illegalMove.mp3'
+
 export function createInitialBoard() {
    const board = Array.from({length: 8}, () => Array(8).fill(null));
    
@@ -12,6 +21,25 @@ export function createInitialBoard() {
    return board
 }
 
+const sounds = {
+   move: new Audio(moveSound),
+   castle: new Audio(castleSound),
+   check: new Audio(checkSound),
+   capture: new Audio(captureSound),
+   start: new Audio(startSound),
+   end: new Audio(endSound),
+   promotion: new Audio(promotionSound),
+   invalid: new Audio(invalidSound)
+}
+
+export function playAudio(type){
+   if (sounds[type]) {
+      sounds[type].currentTime = 0 // Rewind to start if clicked rapidly
+      sounds[type].volume = 1
+      sounds[type].play().catch(err => console.log("Audio play blocked by browser:", err))
+   }
+}
+
 export function selectedSquare(board, currentTurn, selectedPos, row, col, enPassantTarget){
    const flipTurns = {
         White: 'Black',
@@ -20,9 +48,7 @@ export function selectedSquare(board, currentTurn, selectedPos, row, col, enPass
 
    if (!selectedPos){
       const piece = board[row][col]
-
       if (piece && piece.color === currentTurn){
-         // console.log("legal moves: ", findLegalMoves(board, piece.color, row, col))
          return{
             newPos: {row: row, col: col},
             newBoardState: board,
@@ -49,7 +75,6 @@ export function selectedSquare(board, currentTurn, selectedPos, row, col, enPass
       //Position user selects
       const piece = board[row][col]
 
-      //If user selects a different piece but same color
 
       const viableMoves = findLegalMoves(board, currentTurn, selectedPos.row, selectedPos.col, enPassantTarget)
       if (viableMoves.some(moves=>moves.row === row && moves.col === col)){
@@ -72,7 +97,7 @@ export function selectedSquare(board, currentTurn, selectedPos, row, col, enPass
          }
       }
 
-   
+
       return {
          newPos: null,
          newBoardState: board,
@@ -361,7 +386,6 @@ export function newBoard(board, oldRow, oldCol, newRow, newCol){
 
    //if king was moved and it changed two positions col
    if (currPiece.piece === 'king' && Math.abs(oldCol - newCol) >= 2){
-
       new_board[oldRow][oldCol] = null
       //short side castle
       if (newCol >= 6){
