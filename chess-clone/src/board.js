@@ -40,16 +40,12 @@ export function playAudio(type){
    }
 }
 
-export function serializeBoard(board, currTurn, enPassantTarget){
-   let FEN = piecePlacement(board)
-   FEN += currTurn[0].toLowerCase() + ' '
-   FEN += castlingRights(board)
-   if (enPassantTarget){
-      FEN += String(enPassantTarget.row) + String(enPassantTarget.col) + ' '
-   }else{
-      FEN += '- '
-   }
-   return FEN
+export function serializePositionKey(board, currTurn, enPassantTarget){
+   let key = piecePlacement(board)
+   key += currTurn[0].toLowerCase() + ' '
+   key += castlingRights(board)
+   key += enPassantTarget ? `${enPassantTarget.row}${enPassantTarget.col}` : '-'
+   return key
 }
 
 function castlingRights(board){
@@ -86,18 +82,15 @@ function castlingRights(board){
       }
    }
 
-   if (!kingSideW && !queenSideW){
+
+   if ((!kingSideW && !queenSideW) && (!kingSideB && !queenSideB)){
       FEN += '- '
-   }else{
-      FEN += (kingSideW ? 'K' : '') + (queenSideW ? 'Q': '')
+      return FEN
    }
 
-   if (!kingSideB && !queenSideB){
-      FEN += '-'
-   }else{
-      FEN += (kingSideB ? 'k' : '') + (queenSideB ? 'q': '')
-   }
-   FEN += ' '
+   FEN += (kingSideW ? 'K' : '') + (queenSideW ? 'Q': '') + (kingSideB ? 'k' : '') + (queenSideB ? 'q': '') + ' '
+
+ 
 
 
    return FEN

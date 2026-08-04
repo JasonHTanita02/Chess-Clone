@@ -1,4 +1,4 @@
-import {createInitialBoard, newBoard, validMoves, selectedSquare, findLegalMoves, hasNoLegalMoves, pawnPromotion, applyPromotion, playAudio, isKingInCheck, findKing, serializeBoard} from './board.js'
+import {createInitialBoard, newBoard, validMoves, selectedSquare, findLegalMoves, hasNoLegalMoves, pawnPromotion, applyPromotion, playAudio, isKingInCheck, findKing, serializePositionKey} from './board.js'
 import './board.css'
 import React, {useState} from 'react'
 import { Piece } from "@chessire/pieces"; // Default import also works
@@ -18,6 +18,7 @@ const WhiteQueen = () => <Piece color="white" piece="Q" width={48}></Piece>
 const WhiteKing = () => <Piece color="white" piece="K" width={48}></Piece>
 const WhiteBishop = () => <Piece color="white" piece="B" width={48}></Piece>
 const WhitePawn = () => <Piece color="white" piece="P" width={48}></Piece>
+
 
 const pieces = {
     Black: {
@@ -47,36 +48,66 @@ export function CreateBoard(){
     const [gameState, setGameState] = useState('PLAYING')
     const [promotionSquare, setPromotionSquare] = useState(null)
     const [enPassantTarget, setEnPassantTarget] = useState(null)
-    const [halfmoveClock, setHalfmoveClock] = useState(0)
-    const [fullmoveNumber, setFullmoveNumber] = useState(1)
-    
+    const [halfMoveClock, setHalfMoveClock] = useState(0)
+    const [fullMoveNumber, setFullMoveNumber] = useState(1)
+    const [positionCounts, setPositionCounts] = useState(new Map())
+
+
+    const gameOverMessages = {
+        CHECKMATE: `Checkmate! ${currentTurn === 'White' ? 'Black' : 'White'} Wins!`,
+        STALEMATE: 'Stalemate! The game ends in a Draw.',
+        DRAW_FIFTY_MOVE: 'Fifty-move rule reached — the game ends in a Draw.',
+        DRAW_REPETITION: 'Position repeated 3 times — the game ends in a Draw.'
+    }
+        
     const selectedPiece = selectedPos ? board[selectedPos.row]?.[selectedPos.col] : null
     const bubbles = (selectedPiece && selectedPiece.color === currentTurn) ? findLegalMoves(board, currentTurn, selectedPos.row, selectedPos.col, enPassantTarget): []
 
     const kingInCheck = isKingInCheck(board, currentTurn)
     const kingsPos = kingInCheck ? findKing(board, currentTurn) : null
 
-    let halfMoves = 0
-    console.log(serializeBoard(board, currentTurn, enPassantTarget))
+    const gameHistory = {
+
+    }
+
     function handlePromotionChoice(chosenPiece){
         const {boardCopy, nextTurn, nextGameState} = applyPromotion(board, promotionSquare, currentTurn, chosenPiece)
         playAudio('promotion')
 
 
-        const nextHalfmoveClock = 0
-        setHalfmoveClock(nextHalfmoveClock)
+        const nextHalfMoveClock = 0
+        setHalfMoveClock(nextHalfMoveClock)
 
-        let nextFullmoveNumber = fullmoveNumber
+        let nextFullMoveNumber = fullMoveNumber
         if (currentTurn === 'Black'){
-            nextFullmoveNumber = fullmoveNumber + 1
-            setFullmoveNumber(nextFullmoveNumber)
+            nextFullMoveNumber = fullMoveNumber + 1
+            setFullMoveNumber(nextFullMoveNumber)
         }
-        
+
         setEnPassantTarget(null)
         setBoard(boardCopy)
         setCurrentTurn(nextTurn)
-        setGameState(nextGameState)
         setPromotionSquare(null)
+
+        if (nextGameState === 'CHECKMATE' || nextGameState === 'STALEMATE'){
+            playAudio('end')
+            setGameState(nextGameState)
+            return
+        }
+
+        // nextHalfMoveClock is always 0 right after a promotion, so the 50-move
+        // check can never fire here — but repetition absolutely can, so it still needs checking
+        const key = serializePositionKey(boardCopy, nextTurn, null)
+        const newMap = new Map(positionCounts)
+        const newCount = (newMap.get(key) ?? 0) + 1
+        newMap.set(key, newCount)
+        setPositionCounts(newMap)
+        if (newCount >= 3){
+            setGameState('DRAW_REPETITION')
+            return
+        }
+
+        setGameState(nextGameState)
     }
 
     function handleSelectedSquare(row, col){
@@ -137,15 +168,15 @@ export function CreateBoard(){
             setEnPassantTarget(nextEnPassantTarget)
         }
 
-    let nextHalfmoveClock = halfmoveClock
-    let nextFullmoveNumber = fullmoveNumber
+    let nextHalfMoveClock = halfMoveClock
+    let nextFullMoveNumber = fullMoveNumber
     if (moveHappened){
-        nextHalfmoveClock = (wasCapture || wasPawnMove) ? 0 : halfmoveClock + 1
-        setHalfmoveClock(nextHalfmoveClock)
+        nextHalfMoveClock = (wasCapture || wasPawnMove) ? 0 : halfMoveClock + 1
+        setHalfMoveClock(nextHalfMoveClock)
 
         if (currentTurn === 'Black'){
-            nextFullmoveNumber = fullmoveNumber + 1
-            setFullmoveNumber(nextFullmoveNumber)
+            nextFullMoveNumber = fullMoveNumber + 1
+            setFullMoveNumber(nextFullMoveNumber)
         }
     }
 
@@ -173,15 +204,28 @@ export function CreateBoard(){
         const status = hasNoLegalMoves(newBoardState, newTurn, nextEnPassantTarget)
         if (status === 'CHECKMATE' || status === 'STALEMATE') {
             playAudio('end');
+            setGameState(status)
+
+            return
         }
 
-        if (nextHalfmoveClock >= 100){
+        if (nextHalfMoveClock >= 100){
             setGameState('DRAW_FIFTY_MOVE')
         return
         }
 
+        if (moveHappened){
+            const key = serializePositionKey(newBoardState, newTurn, nextEnPassantTarget)
+            const newMap = new Map(positionCounts)
+            const newCount = (newMap.get(key) ?? 0) + 1
+            newMap.set(key, newCount)
+            setPositionCounts(newMap)
+            if (newCount >= 3){
+                setGameState('DRAW_REPETITION')
+                return
+            }
+        }
 
-        //TODO: Repetition history set up 
         setGameState(status)
 
     }   
@@ -193,25 +237,23 @@ export function CreateBoard(){
         <div className="board-wrapper">
 
         
-        {gameState === 'CHECKMATE' && (
-        <div className="game-over-banner">
-            Checkmate! {currentTurn === 'White' ? 'Black' : 'White'} Wins!
-        </div>
+        {gameOverMessages[gameState] && (
+            <div className="game-over-banner">{gameOverMessages[gameState]}</div>
         )}
-        {gameState === 'STALEMATE' && (
-        <div className="game-over-banner">
-            Stalemate! The game ends in a Draw.
-        </div>
-        )}
+
+
 
         {/* Promotion Modal - Only shows when promotionSquare has a value */}
         {promotionSquare !== null && (
         <div className="promotion-overlay">
             <h3>Choose Promotion:</h3>
-            <button onClick={() => handlePromotionChoice('queen')}>Queen</button>
-            <button onClick={() => handlePromotionChoice('rook')}>Rook</button>
-            <button onClick={() => handlePromotionChoice('bishop')}>Bishop</button>
-            <button onClick={() => handlePromotionChoice('knight')}>Knight</button>
+            <select defaultValue="" onChange={(e) => e.target.value && handlePromotionChoice(e.target.value)}>
+            <option value="" disabled>Select a piece</option>
+            <option value="queen">Queen</option>
+            <option value="rook">Rook</option>
+            <option value="bishop">Bishop</option>
+            <option value="knight">Knight</option>
+            </select>
         </div>
         )}
             <div className = "Chess-Board">
