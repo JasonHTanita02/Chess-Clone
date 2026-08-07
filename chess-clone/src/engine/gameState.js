@@ -16,7 +16,8 @@ export function createInitialGameState() {
     halfMoveClock: 0,
     fullMoveNumber: 1,
     positionCounts: new Map(),
-    pendingPromotion: null
+    pendingPromotion: null,
+    lastMove: null
   }
 }
 
@@ -107,7 +108,8 @@ export function makeMove(state, from, to){
                 halfMoveClock: nextHalfMoveClock,
                 fullMoveNumber: nextFullMoveNumber,
                 enPassantTarget: nextEnPassantTarget,
-                pendingPromotion: pending
+                pendingPromotion: pending,
+                lastMove: { from, to }
             },
             soundToPlay: 'promotion',
             illegal: false
@@ -150,7 +152,8 @@ export function makeMove(state, from, to){
             halfMoveClock: nextHalfMoveClock,
             fullMoveNumber: nextFullMoveNumber,
             positionCounts: newPositionCounts,
-            pendingPromotion:  null
+            pendingPromotion:  null,
+            lastMove: {from, to}
         },
         soundToPlay: (finalStatus === 'CHECKMATE' || finalStatus === 'STALEMATE') ? 'end' : soundToPlay,
         illegal: false

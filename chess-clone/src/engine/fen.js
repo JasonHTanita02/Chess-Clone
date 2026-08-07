@@ -1,8 +1,9 @@
-export function serializePositionKey(board, currTurn, enPassantTarget){
+export function serializePositionKey(board, currTurn, enPassantTarget, halfMoveClock, fullMoveClock){
    let key = piecePlacement(board)
    key += currTurn[0].toLowerCase() + ' '
    key += castlingRights(board)
    key += enPassantTarget ? `${enPassantTarget.row}${enPassantTarget.col}` : '-'
+
    return key
 }
 

@@ -21,7 +21,7 @@ export function CreateBoard(){
 
     //Able to index gameStates, maintains its order
     const gameState = history[historyIndex]
-    const { board, currentTurn, status, enPassantTarget, pendingPromotion } = gameState
+    const { board, currentTurn, status, enPassantTarget, pendingPromotion, lastMove} = gameState
 
 
 
@@ -144,27 +144,40 @@ export function CreateBoard(){
         </div>
 
         {/* Promotion Modal - Only shows when a promotion is pending */}
-        {pendingPromotion !== null && (
-            <div className="promotion-overlay">
-                <h3>Choose Promotion:</h3>
-                <select defaultValue="" onChange={(e) => e.target.value && handlePromotionChoice(e.target.value)}>
-                    <option value="" disabled>Select a piece</option>
-                    <option value="queen">Queen</option>
-                    <option value="rook">Rook</option>
-                    <option value="bishop">Bishop</option>
-                    <option value="knight">Knight</option>
-                </select>
-            </div>
-        )}
+        
 
         <div className="Chess-Board">
+            {pendingPromotion !== null && (
+            <div
+                className="promotion-picker"
+                style={{
+                    gridColumn: pendingPromotion.col + 1,
+                    gridRow: currentTurn === 'White' ? '1 / 5' : '5 / 9',
+                }}
+            >
+                {['queen', 'rook', 'bishop', 'knight'].map(pieceType => (
+                    <div
+                        key={pieceType}
+                        className="promotion-option"
+                        onClick={() => handlePromotionChoice(pieceType)}
+                    >
+                        {pieces[currentTurn][pieceType]}
+                    </div>
+                ))}
+            </div>
+            )}
             {board.map((row, rowIndex) => (
                 <React.Fragment key={rowIndex}>
                     {row.map((col, colIndex) => (
                         <div
                             className={`${(rowIndex + colIndex) % 2 === 0 ? 'lightSquare' : 'darkSquare'}${
-                                kingsPos && kingsPos.row === rowIndex && kingsPos.col === colIndex ? ' in-check' : ''
-                            }`}
+                            kingsPos && kingsPos.row === rowIndex && kingsPos.col === colIndex ? ' in-check' : ''
+                        }${
+                            lastMove && (
+                                (lastMove.from.row === rowIndex && lastMove.from.col === colIndex) ||
+                                (lastMove.to.row === rowIndex && lastMove.to.col === colIndex)
+                            ) ? ' last-move-highlight' : ''
+                        }`}
                             key={colIndex}
                             onClick={() => handleSelectedSquare(rowIndex, colIndex)}
                         >
