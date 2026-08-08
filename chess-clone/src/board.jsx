@@ -9,7 +9,7 @@ import { findLegalMoves } from './engine/legalMoves.js'
 import { isKingInCheck, findKing } from './engine/check.js'
 import { playAudio } from './audio/audio.js'
 
-
+import {boardEvaluate} from './engine/pst.js'
 
 export function CreateBoard(){
 
@@ -23,6 +23,7 @@ export function CreateBoard(){
     const gameState = history[historyIndex]
     const { board, currentTurn, status, enPassantTarget, pendingPromotion, lastMove} = gameState
 
+    // console.log(boardEvaluate(board))
 
 
     const gameOverMessages = {
@@ -39,7 +40,6 @@ export function CreateBoard(){
             playAudio('invalid')
             return
         }
-        
         playAudio(soundToPlay)
 
         const result = pushToHistory(history, historyIndex, nextState)
