@@ -99,24 +99,24 @@ export function CreateBoard(){
         }
     }
 
-    useEffect(() => {
-        if (status !== 'PLAYING' || pendingPromotion) return
-        const isAiTurn = isAiVsAi || currentTurn === 'Black'
-        if (!isAiTurn) return
+    // useEffect(() => {
+    //     if (status !== 'PLAYING' || pendingPromotion) return
+    //     const isAiTurn = isAiVsAi || currentTurn === 'Black'
+    //     if (!isAiTurn) return
 
-        const timer = setTimeout(() => {
-            const aiMove = randomAI(board, currentTurn, enPassantTarget)
-            if (aiMove) tryMove(aiMove.from, aiMove.to)
-        }, 250)
-        return () => clearTimeout(timer)
-    }, [historyIndex, isAiVsAi])
+    //     const timer = setTimeout(() => {
+    //         const aiMove = randomAI(board, currentTurn, enPassantTarget)
+    //         if (aiMove) tryMove(aiMove.from, aiMove.to)
+    //     }, 250)
+    //     return () => clearTimeout(timer)
+    // }, [historyIndex, isAiVsAi])
 
-    useEffect(() => {
-        if (pendingPromotion) {
-            const isAiTurn = isAiVsAi || currentTurn === 'Black'
-            if (isAiTurn) handlePromotionChoice('queen')
-        }
-    }, [pendingPromotion])
+    // useEffect(() => {
+    //     if (pendingPromotion) {
+    //         const isAiTurn = isAiVsAi || currentTurn === 'Black'
+    //         if (isAiTurn) handlePromotionChoice('queen')
+    //     }
+    // }, [pendingPromotion])
 
 
 

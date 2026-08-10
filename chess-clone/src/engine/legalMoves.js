@@ -1,27 +1,28 @@
 import {isKingInCheck} from './check.js'
 import {validMoves} from './moveGen.js'
 import { applyMove } from './applyMove.js'
+import { makeMoveInPlace, unmakeMove } from './moveMutation.js'
 
 
 //Refactor, newBoard call
 export function findLegalMoves(board, color, row, col, enPassant){
    const moves = validMoves(board, color, row, col, enPassant)  
    const legalMoves = []
+   // console.log("moves: ", moves)
    for (const move of moves){
       const {row: newRow, col: newCol} = move
-      const tempBoard = applyMove(board, row, col, newRow, newCol)
+      const undo = makeMoveInPlace(board, row, col, newRow, newCol)
 
       //Simulate board state each move, see if our king is in check
-      if (!isKingInCheck(tempBoard, color)){
+      if (!isKingInCheck(board, color)){
          legalMoves.push(move)
       }
+      unmakeMove(board, undo)
    }
-
    return legalMoves
 }
 
 
-//Im pretty sure this isnt needed, redo this
 export function hasNoLegalMoves(board, color, enPassant){
    let legalMoves = 0
    for (let x = 0; x <= 7; x++){

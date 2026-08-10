@@ -1,5 +1,5 @@
 import { isKingInCheck } from './check.js'
-import { applyMove } from './applyMove.js'
+import { makeMoveInPlace, unmakeMove } from './moveMutation.js'
 
 function jumpDirection(board, color, row, col, rowDelta, colDelta){
    const validPos = []
@@ -110,6 +110,7 @@ function pawnMoves(board, color, row, col, enPassant){
 
 
    if (enPassant){ // {row: row, col: col}
+      // console.log(enPassant.row, enPassant.col)
       const isCorrectRow = (color === 'White' && row === 3) || (color === 'Black' && row === 4)
       const isAdjacentCol = Math.abs(col - enPassant.col) === 1 // 1 distance in col
       if (isCorrectRow && isAdjacentCol){
@@ -166,7 +167,6 @@ export function knightMoves(board, color, row,col){
    return validPos
 }
 
-//Refactor here, newBoard
 function getCastleMoves(board, color, row, col){
    const king = board[row][col]
    const validPos = []
@@ -179,21 +179,24 @@ function getCastleMoves(board, color, row, col){
       //Rook exists, hasnt moved, and is our color
       if (shortRook && !shortRook.hasMoved && shortRook.piece === 'rook' && shortRook.color === color){
          if (!board[row][5] && !board[row][6]){
-            const tempBoard5 = applyMove(board, row, col, row, 5)
-            const tempBoard6 = applyMove(board, row, col, row, 6)
+
+            const undo5 = makeMoveInPlace(board, row, col, row, 5)
+            const passesThrough5 = isKingInCheck(board, color)
+            unmakeMove(board, undo5)
+
+
+            const undo6 = makeMoveInPlace(board, row, col, row, 6)
+            const passesThrough6 = isKingInCheck(board, color)
+            unmakeMove(board, undo6)
 
             //Above simulates the two positions that the king would 'move'
 
             //Cant allow king to walk through a check
 
-            if (!isKingInCheck(tempBoard5, color) && !isKingInCheck(tempBoard6, color)){
+            if (!passesThrough5 && !passesThrough6){
                validPos.push({
                   row: row,
                   col: 6
-               },
-               {
-                  row: row,
-                  col: 7
                })
             }
          }
@@ -203,17 +206,19 @@ function getCastleMoves(board, color, row, col){
 
       if (longRook && longRook.piece === 'rook' && longRook.color === color && !longRook.hasMoved){
          if (!board[row][1] && !board[row][2] && !board[row][3]){
-            const tempBoard2 = newBoard(board, row, col, row, 2)
-            const tempBoard3 = newBoard(board, row, col, row, 3)
+            const undo2 = makeMoveInPlace(board, row, col, row, 2)
+            const passesThrough2 = isKingInCheck(board, color)
+            unmakeMove(board, undo2)
 
-            if (!isKingInCheck(tempBoard2, color) && !isKingInCheck(tempBoard3, color)){
+
+            const undo3 = makeMoveInPlace(board, row, col, row, 3)
+            const passesThrough3 = isKingInCheck(board, color)
+            unmakeMove(board, undo3)
+
+            if (!passesThrough2 && !passesThrough3){
                validPos.push({
                   row: row,
                   col: 2
-               },
-               {
-                  row: row,
-                  col: 0
                })
             }
          }
