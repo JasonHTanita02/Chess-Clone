@@ -1,32 +1,21 @@
 import { isKingInCheck } from './check.js'
 import { makeMoveInPlace, unmakeMove } from './moveMutation.js'
 
-function jumpDirection(board, color, row, col, rowDelta, colDelta){
-   const validPos = []
+function jumpDirection(board, color, row, col, rowDelta, colDelta, out){
    let r = row + rowDelta
    let c = col + colDelta
    if (r >= 0 && r <=7 && c >= 0 && c <= 7){
       const piece = board[r][c]
-      if (piece){
-         if (piece.color !== color){
-            validPos.push({
-               row: r,
-               col: c
-            })
-         }
-      }else{
-         validPos.push({
+      if (!piece || piece.color !== color){
+         out.push({
             row: r,
             col: c
          })
       }
-      }
-   return validPos
-
+   }
 }
 
-function walkDirection(board, color, row, col, rowDelta, colDelta){
-   const validPos = []
+function walkDirection(board, color, row, col, rowDelta, colDelta, out){
    let r = row + rowDelta
    let c = col + colDelta
 
@@ -34,14 +23,14 @@ function walkDirection(board, color, row, col, rowDelta, colDelta){
       const piece = board[r][c]
       if (piece){
          if (piece.color !== color){
-            validPos.push({
+            out.push({
                row: r,
                col: c
             })
          }
          break
       }else{
-         validPos.push({
+         out.push({
             row: r,
             col: c
          })
@@ -49,13 +38,12 @@ function walkDirection(board, color, row, col, rowDelta, colDelta){
       r += rowDelta
       c += colDelta
    }
-   return validPos
 }
 
 function slidingMoves(board, color, row, col, directions){
    let validPos = []
    for (const [rowChange, colChange] of directions){
-      validPos = validPos.concat(walkDirection(board, color, row, col, rowChange, colChange))
+      walkDirection(board, color, row, col, rowChange, colChange, validPos)
    }
    return validPos
 }
@@ -162,7 +150,7 @@ export function knightMoves(board, color, row,col){
 
    let validPos = []
    for (const [rowDelta, colDelta] of directions){
-      validPos = validPos.concat(jumpDirection(board, color, row, col, rowDelta, colDelta))
+      jumpDirection(board, color, row, col, rowDelta, colDelta, validPos)
    }
    return validPos
 }
@@ -170,10 +158,11 @@ export function knightMoves(board, color, row,col){
 function getCastleMoves(board, color, row, col){
    const king = board[row][col]
    const validPos = []
+   const kingPos = {row, col}
 
    // King cant be in check and hasnt moved yet
 
-   if (king && !isKingInCheck(board, color) && !king.hasMoved){
+   if (king && !isKingInCheck(board, color, kingPos) && !king.hasMoved){
       //Kingside Castling
       const shortRook = board[row][7]
       //Rook exists, hasnt moved, and is our color
@@ -241,7 +230,7 @@ export function kingMoves(board, color, row, col){
    ]
 
    for (const [rowDelta, colDelta] of directions){
-      validPos = validPos.concat(jumpDirection(board, color, row, col, rowDelta, colDelta))
+      jumpDirection(board, color, row, col, rowDelta, colDelta, validPos)
    }
 
    return validPos
