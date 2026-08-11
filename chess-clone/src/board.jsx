@@ -3,6 +3,7 @@ import './board.css'
 import React, {useState, useEffect} from 'react'
 import {pieces} from './pieces/pieceComponents.jsx'
 import {randomAI} from './ai/randomAI.js'
+import {minimax} from './ai/minimax.js'
 
 import { createInitialGameState, makeMove, resolvePromotion, pushToHistory, undo } from './engine/gameState.js'
 import { findLegalMoves } from './engine/legalMoves.js'
@@ -61,6 +62,7 @@ export function CreateBoard(){
             return
         }
 
+        if (isAiVsAi) return
         //If user selects a piece
         if (!selectedPos){
             const piece = board[row][col]
@@ -99,24 +101,29 @@ export function CreateBoard(){
         }
     }
 
-    // useEffect(() => {
-    //     if (status !== 'PLAYING' || pendingPromotion) return
-    //     const isAiTurn = isAiVsAi || currentTurn === 'Black'
-    //     if (!isAiTurn) return
+    useEffect(() => {
+        if (status !== 'PLAYING' || pendingPromotion) return
+        const isAiTurn = isAiVsAi || currentTurn === 'Black'
+        if (!isAiTurn) return
 
-    //     const timer = setTimeout(() => {
-    //         const aiMove = randomAI(board, currentTurn, enPassantTarget)
-    //         if (aiMove) tryMove(aiMove.from, aiMove.to)
-    //     }, 250)
-    //     return () => clearTimeout(timer)
-    // }, [historyIndex, isAiVsAi])
+        const timer = setTimeout(() => {
+            const isMaximizing = currentTurn === 'White'
+            const aiMove = minimax(board, 4, isMaximizing, enPassantTarget)
+            // console.log("hello1: ",aiMove.move.from)
+            // console.log("hello2: ", aiMove.move.to)
+            if (aiMove){
+                tryMove(aiMove.move.from, aiMove.move.to)
+            } 
+        }, 100)
+        return () => clearTimeout(timer)
+    }, [historyIndex, isAiVsAi])
 
-    // useEffect(() => {
-    //     if (pendingPromotion) {
-    //         const isAiTurn = isAiVsAi || currentTurn === 'Black'
-    //         if (isAiTurn) handlePromotionChoice('queen')
-    //     }
-    // }, [pendingPromotion])
+    useEffect(() => {
+        if (pendingPromotion) {
+            const isAiTurn = isAiVsAi || currentTurn === 'Black'
+            if (isAiTurn) handlePromotionChoice('queen')
+        }
+    }, [pendingPromotion])
 
 
 

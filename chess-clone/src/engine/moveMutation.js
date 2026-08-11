@@ -30,7 +30,7 @@ export function makeMoveInPlace(board, fromRow, fromCol, toRow, toCol){
             undo.rookToCol = 5
             undo.rookHadMoved = rook.hasMoved
             undo.kingToCol = 6
-
+ 
             board[fromRow][7] = null
             board[fromRow][6] = movedPiece
             board[fromRow][5] = rook
@@ -70,6 +70,11 @@ export function makeMoveInPlace(board, fromRow, fromCol, toRow, toCol){
     board[toRow][toCol] = movedPiece
     movedPiece.hasMoved = true //Returned undo object will mutate hasMoved in movedPiece object
 
+
+    if (movedPiece.piece === 'pawn' && (toRow === 0 || toRow === 7)){
+        movedPiece.piece = 'queen'
+        undo.promoted = true
+    }
     return undo
 
 }
@@ -80,6 +85,10 @@ export function unmakeMove(board, undo){
 
     movedPiece.hasMoved = movedPieceHadMoved //Reverts original hadMoved field
 
+    // FIX: Revert pawn promotion back to pawn
+    if (undo.promoted) {
+        movedPiece.piece = 'pawn'
+    }
     if (undo.isCastle){
         board[fromRow][undo.kingToCol] = null
         board[fromRow][fromCol] = movedPiece

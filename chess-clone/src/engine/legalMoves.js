@@ -23,9 +23,16 @@ export function findLegalMoves(board, color, row, col, enPassant, precomputed){
    const kingInCheck = precomputed ? precomputed.kingInCheck : isKingInCheck(board, color, kingPos)
    const pinnedSquares = precomputed ? precomputed.pinnedSquares : getPinnedSquares(board, color, kingPos.row, kingPos.col)
 
+   // console.log(pinnedSquares)
+
+   
+
    const piece = board[row][col]
    const isKingMoving = piece.piece === 'king'
+
+   // console.log(`piece: ${piece} and isKingMoving: ${isKingMoving}`)
    const isPiecePinned = pinnedSquares.has(`${row},${col}`)
+   // console.log(`IspiecePinned value: ${isPiecePinned}`)
 
 
 
@@ -79,7 +86,7 @@ export function hasNoLegalMoves(board, color, enPassant){
       for (let y = 0; y <= 7; y++){
          const piece = board[x][y]
          if (piece && piece.color === color){
-            if (findLegalMoves(board, color, x, y, enPassant, [precomputed]).length > 0){
+            if (findLegalMoves(board, color, x, y, enPassant, precomputed).length > 0){
                hasMove = true
             }
          }

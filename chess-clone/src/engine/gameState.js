@@ -25,7 +25,7 @@ export function makeMove(state, from, to){
     console.log(state)
     const { board, currentTurn, enPassantTarget, halfMoveClock, fullMoveNumber, positionCounts } = state
     const movingPiece = board[from.row][from.col]
-
+    console.log("from: ",from, "to: ", to)
     //If user selected empty square or enemy piece
     if (!movingPiece || movingPiece.color !== currentTurn){
         return{

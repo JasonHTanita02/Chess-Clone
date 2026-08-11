@@ -86,6 +86,8 @@ export function findKing(board, kingColor){
 export function getPinnedSquares(board, color, kingRow, kingCol){
    const pinned = new Set()
 
+   // console.log(`color ${color}, row: ${kingRow},  col: ${kingCol}`)
+   // console.log("inside getpinned, ", pinned.has('k'))
    const rayDirections = [
       { dr: -1, dc: 0,  sliders: ['rook', 'queen'] },
       { dr: 1,  dc: 0,  sliders: ['rook', 'queen'] },
@@ -124,6 +126,6 @@ export function getPinnedSquares(board, color, kingRow, kingCol){
          c += dc
       }
    }
-
+   // console.log("this is pinned: ", pinned)
    return pinned
 }
