@@ -7,18 +7,31 @@ import { serializePositionKey } from './fen.js'
 
 const flipTurn = { White: 'Black', Black: 'White' }
 
-export function createInitialGameState() {
-  return {
-    board: createInitialBoard(),
-    currentTurn: 'White',
-    status: 'PLAYING',
-    enPassantTarget: null,
-    halfMoveClock: 0,
-    fullMoveNumber: 1,
-    positionCounts: new Map(),
-    pendingPromotion: null,
-    lastMove: null
-  }
+export function createInitialGameState(FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1') {
+    
+
+    const state = FEN.trim().split(/\s+/)
+    
+    console.log(state)
+    const inititalBoard = state[0]
+    const currTurn = state[1] === 'w' ? 'White': 'Black'
+    const castlingRights = state[2]
+    const enPassant = state[3]
+    const halfMove = state[4]
+    const fullMove = state[5]
+
+
+      return {
+        board: createInitialBoard(FEN, castlingRights),
+        currentTurn: currTurn,
+        status: 'PLAYING',
+        enPassantTarget: null,
+        halfMoveClock: Number(halfMove),
+        fullMoveNumber: Number(fullMove),
+        positionCounts: new Map(),
+        pendingPromotion: null,
+        lastMove: null
+    }
 }
 
 export function makeMove(state, from, to){

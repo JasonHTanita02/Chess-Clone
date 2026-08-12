@@ -13,8 +13,8 @@ import { playAudio } from './audio/audio.js'
 import {boardEvaluate} from './engine/pst.js'
 
 export function CreateBoard(){
-
-    const [history, setHistory] = useState([createInitialGameState()])
+    const FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
+    const [history, setHistory] = useState([createInitialGameState(FEN)])
     const [historyIndex, setHistoryIndex] = useState(0)
     const [selectedPos, setSelectedPos] = useState(null)
     const [isAiVsAi, setIsAiVsAi] = useState(false)
@@ -114,7 +114,7 @@ export function CreateBoard(){
             if (aiMove){
                 tryMove(aiMove.move.from, aiMove.move.to)
             } 
-        }, 100)
+        }, 250)
         return () => clearTimeout(timer)
     }, [historyIndex, isAiVsAi])
 

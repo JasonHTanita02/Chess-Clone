@@ -129,3 +129,25 @@ export function minimax(board, depth, maximizingPlayer, enPassantTarget, alpha =
         }
     }
 }
+
+
+// export function getAiMoveWithTimeLimit(board, maxTimeMs = 100) {
+//     const startTime = Date.now();
+//     let bestMove = null;
+
+//     try {
+//         // Incrementally search deeper until time runs out
+//         for (let depth = 1; depth <= 30; depth++) {
+//             // Check if we already spent over the limit before starting a deeper search
+//             if (Date.now() - startTime >= maxTimeMs) break;
+
+//             const result = minimax(board, depth, ...);
+//             bestMove = result.move; // Save the complete search result from this depth
+//         }
+//     } catch (e) {
+//         if (e.message !== "TIMEOUT") throw e;
+//         // If timed out mid-depth, bestMove still holds the completed result from depth-1!
+//     }
+
+//     return bestMove;
+// }
