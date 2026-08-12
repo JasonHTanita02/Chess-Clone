@@ -31,6 +31,65 @@ function getAllMoves(board, color, enPassantTarget){
 
 
 
+function moveOrder(board, move){
+    const pieceValues = {
+      queen: 900,
+      pawn: 100,
+      knight: 320,
+      bishop: 330,
+      rook: 500,
+      king: 20000
+    }
+    
+
+    let score = 0
+    const attacker = board[move.from.row][move.from.col]
+    const victim = board[move.to.row][move.to.col]
+
+
+    function pawnAttacking(board, move, color) {
+      const enemyColor = color === 'White' ? 'Black' : 'White'
+
+      // White pawns attack "upward" (toward row 0), so an enemy White pawn
+      // attacking (toRow, toCol) must sit at toRow + 1.
+      // Black pawns attack "downward" (toward row 7), so an enemy Black pawn
+      // attacking (toRow, toCol) must sit at toRow - 1.
+      const enemyPawnRow = enemyColor === 'White' ? move.to.row + 1 : move.to.row - 1
+
+      if (enemyPawnRow < 0 || enemyPawnRow > 7) return false
+
+      const cols = [move.to.col - 1, move.to.col + 1]
+
+      for (const c of cols) {
+          if (c < 0 || c > 7) continue
+          const square = board[enemyPawnRow][c]
+          if (square && square.piece === 'pawn' && square.color === enemyColor) {
+              return true
+          }
+      }
+      return false
+    }
+
+    
+    // MVV-LVA: capturing is scored by (victim value - attacker value/10)
+    if (victim){
+      score += 1000 + (pieceValues[victim] - pieceValues[attacker] / 10)
+    }
+
+    if (attacker.piece === 'pawn' && (move.to.row === 0 || move.to.row === 7)){
+      score += 900 //Queen value
+    }
+
+    // Penalize moving into a pawn-attacked square
+    if (pawnAttacking(board, move, attacker.color)) {
+        score -= pieceValues[attacker]
+    }
+
+    return score
+
+}
+
+
 function nextEnPassantTarget(board, move){
     const piece = board[move.from.row][move.from.col]
     if (piece.piece === 'pawn' && Math.abs(move.to.row - move.from.row) === 2){
@@ -65,7 +124,8 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
     }
 
     const currentTurn = isMax ? 'White' : 'Black'
-    const legalMoves = getAllMoves(board, currentTurn, target)
+    const legalMoves = getAllMoves(board, currentTurn, target) // Filter moves by move ordering
+
 
     // Checkmate / Stalemate Terminal check
     if (legalMoves.length === 0) {
@@ -79,6 +139,8 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
       return { score: 0, move: null }
     }
 
+    legalMoves.sort((a,b) => moveOrder(board, b) - moveOrder(board,a))
+    // console.log(legalMoves)
     let bestMove = null
 
     if (isMax) {
