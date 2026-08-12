@@ -3,6 +3,9 @@ import { findLegalMoves } from './legalMoves.js'
 import { findKing, isKingInCheck, getPinnedSquares } from './check.js'
 import { makeMoveInPlace, unmakeMove } from './moveMutation.js'
 
+/**
+ * Recursive perft counter.
+ */
 export function perft(board, color, enPassantTarget, depth) {
   if (depth === 0) return 1
 
@@ -33,4 +36,29 @@ export function perft(board, color, enPassantTarget, depth) {
     }
   }
   return nodes
+}
+
+export function runPerft(board, color, enPassantTarget, maxDepth = 7) {
+  const results = []
+
+  for (let currentDepth = 1; currentDepth <= maxDepth; currentDepth++) {
+    const startTime = performance.now()
+    
+    // Run perft for current ply depth
+    const nodes = perft(board, color, enPassantTarget, currentDepth)
+    
+    const endTime = performance.now()
+    const timeMs = Math.round(endTime - startTime)
+
+    // Formatted output matching your UI/console screenshot
+    console.log(`Depth: ${currentDepth} ply  Result: ${nodes} positions  Time: ${timeMs} milliseconds`)
+
+    results.push({
+      depth: currentDepth,
+      nodes,
+      timeMs
+    })
+  }
+
+  return results
 }
