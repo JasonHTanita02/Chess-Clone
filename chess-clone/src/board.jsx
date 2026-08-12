@@ -1,31 +1,35 @@
-// import {createInitialBoard, newBoard, validMoves, selectedSquare, findLegalMoves, hasNoLegalMoves, pawnPromotion, applyPromotion, playAudio, isKingInCheck, findKing, serializePositionKey} from './board.js'
 import './board.css'
-import React, {useState, useEffect} from 'react'
-import {pieces} from './pieces/pieceComponents.jsx'
-import {randomAI} from './ai/randomAI.js'
-import {minimax} from './ai/minimax.js'
+import React, { useState, useEffect } from 'react'
+import { PerformancePanel } from './components/PerformancePanel.jsx'
+import { SetupModal } from './components/SetupModal.jsx' // Don't forget to import SetupModal!
+import { pieces } from './pieces/pieceComponents.jsx'
+import { minimaxWithStats } from './ai/minimax.js'
 
 import { createInitialGameState, makeMove, resolvePromotion, pushToHistory, undo } from './engine/gameState.js'
 import { findLegalMoves } from './engine/legalMoves.js'
 import { isKingInCheck, findKing } from './engine/check.js'
 import { playAudio } from './audio/audio.js'
 
-import {boardEvaluate} from './engine/pst.js'
+export function CreateBoard() {
+    // --- 1. Move Setup & Timer State INSIDE CreateBoard ---
+    const [gameStarted, setGameStarted] = useState(false)
+    const [timeControl, setTimeControl] = useState(180) // 3 minutes
+    const [increment, setIncrement] = useState(2) // 2 seconds increment
+    const [selectedFen, setSelectedFen] = useState('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1')
 
-export function CreateBoard(){
-    const FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
-    const [history, setHistory] = useState([createInitialGameState(FEN)])
+    // Live match timers (in seconds)
+    const [whiteTime, setWhiteTime] = useState(180)
+    const [blackTime, setBlackTime] = useState(180)
+
+    // Match State
+    const [history, setHistory] = useState([createInitialGameState(selectedFen)])
     const [historyIndex, setHistoryIndex] = useState(0)
     const [selectedPos, setSelectedPos] = useState(null)
     const [isAiVsAi, setIsAiVsAi] = useState(false)
+    const [aiStats, setAiStats] = useState(null)
 
-
-    //Able to index gameStates, maintains its order
     const gameState = history[historyIndex]
-    const { board, currentTurn, status, enPassantTarget, pendingPromotion, lastMove} = gameState
-
-    // console.log(boardEvaluate(board))
-
+    const { board, currentTurn, status, enPassantTarget, pendingPromotion, lastMove } = gameState
 
     const gameOverMessages = {
         CHECKMATE: `Checkmate! ${currentTurn === 'White' ? 'Black' : 'White'} Wins!`,
@@ -34,89 +38,119 @@ export function CreateBoard(){
         DRAW_REPETITION: 'Position repeated 3 times — the game ends in a Draw.'
     }
 
-    
-    function tryMove(from, to){
-        const {nextState, soundToPlay, illegal} = makeMove(gameState, from, to)
-        if (illegal){
-            playAudio('invalid')
-            return
-        }
-        playAudio(soundToPlay)
+    // Start Match Handler
+    function handleStartMatch() {
+        setHistory([createInitialGameState(selectedFen)])
+        setHistoryIndex(0)
+        setWhiteTime(timeControl)
+        setBlackTime(timeControl)
+        setGameStarted(true)
+    }
 
+    // Clock Countdown Effect
+    useEffect(() => {
+        if (!gameStarted || status !== 'PLAYING' || pendingPromotion) return
+
+        const timer = setInterval(() => {
+            if (currentTurn === 'White') {
+                setWhiteTime((prev) => {
+                    if (prev <= 1) {
+                        clearInterval(timer)
+                        return 0
+                    }
+                    return prev - 1
+                })
+            } else {
+                setBlackTime((prev) => {
+                    if (prev <= 1) {
+                        clearInterval(timer)
+                        return 0
+                    }
+                    return prev - 1
+                })
+            }
+        }, 1000)
+
+        return () => clearInterval(timer)
+    }, [gameStarted, currentTurn, status, pendingPromotion])
+
+    function tryMove(from, to) {
+        const { nextState, soundToPlay, illegal } = makeMove(gameState, from, to)
+        if (illegal) return
+
+        // Add time increment to the player who just moved
+        if (currentTurn === 'White') {
+            setWhiteTime((prev) => prev + increment)
+        } else {
+            setBlackTime((prev) => prev + increment)
+        }
+
+        playAudio(soundToPlay)
         const result = pushToHistory(history, historyIndex, nextState)
         setHistory(result.history)
         setHistoryIndex(result.historyIndex)
         setSelectedPos(null)
-
     }
 
-
-    function handleUndo(){
+    function handleUndo() {
         setHistoryIndex(prev => undo(prev))
         setSelectedPos(null)
     }
 
+    function handleSelectedSquare(row, col) {
+        if (status !== 'PLAYING' || pendingPromotion || isAiVsAi) return
 
-    function handleSelectedSquare(row,col){
-        if (status !== 'PLAYING' || pendingPromotion){
-            return
-        }
-
-        if (isAiVsAi) return
-        //If user selects a piece
-        if (!selectedPos){
+        if (!selectedPos) {
             const piece = board[row][col]
-            if (piece && piece.color === currentTurn){
-                setSelectedPos({row, col})
+            if (piece && piece.color === currentTurn) {
+                setSelectedPos({ row, col })
             }
             return
         }   
 
-
-        //If user selects same piece again
-        if (selectedPos.row === row && selectedPos.col === col){
+        if (selectedPos.row === row && selectedPos.col === col) {
             setSelectedPos(null)
             return
         }
 
-        //If User picks different piece of same color, reselect that one
         const piece = board[row][col]
-        if (piece && piece.color === currentTurn){
-            setSelectedPos({row, col})
+        if (piece && piece.color === currentTurn) {
+            setSelectedPos({ row, col })
             return
         }
 
-        // only does move when piece is selected and new square is selected  
-        tryMove(selectedPos, {row,col})
+        tryMove(selectedPos, { row, col })
     }
 
-    function handlePromotionChoice(chosenPiece){
+    function handlePromotionChoice(chosenPiece) {
         playAudio('promotion')
         const nextState = resolvePromotion(gameState, chosenPiece)
         const result = pushToHistory(history, historyIndex, nextState)
         setHistory(result.history)
         setHistoryIndex(result.historyIndex)
-        if (nextState.status === 'CHECKMATE' || nextState.status === 'STALEMATE'){
+        if (nextState.status === 'CHECKMATE' || nextState.status === 'STALEMATE') {
             playAudio('end')
         }
     }
 
+    // AI Move Effect
     useEffect(() => {
-        if (status !== 'PLAYING' || pendingPromotion) return
+        if (!gameStarted || status !== 'PLAYING' || pendingPromotion) return
         const isAiTurn = isAiVsAi || currentTurn === 'Black'
         if (!isAiTurn) return
 
         const timer = setTimeout(() => {
             const isMaximizing = currentTurn === 'White'
-            const aiMove = minimax(board, 4, isMaximizing, enPassantTarget)
-            // console.log("hello1: ",aiMove.move.from)
-            // console.log("hello2: ", aiMove.move.to)
-            if (aiMove){
-                tryMove(aiMove.move.from, aiMove.move.to)
-            } 
+            const { result, stats } = minimaxWithStats(board, 4, isMaximizing, enPassantTarget)
+
+            setAiStats(stats)
+
+            if (result && result.move) {
+                tryMove(result.move.from, result.move.to)
+            }
         }, 250)
         return () => clearTimeout(timer)
-    }, [historyIndex, isAiVsAi])
+    }, [historyIndex, isAiVsAi, gameStarted])
 
     useEffect(() => {
         if (pendingPromotion) {
@@ -125,80 +159,107 @@ export function CreateBoard(){
         }
     }, [pendingPromotion])
 
-
-
     const selectedPiece = selectedPos ? board[selectedPos.row]?.[selectedPos.col] : null
-
-    //Should find faster way of doing this
     const bubbles = (selectedPiece && selectedPiece.color === currentTurn)
         ? findLegalMoves(board, currentTurn, selectedPos.row, selectedPos.col, enPassantTarget)
         : []
 
     const kingInCheck = isKingInCheck(board, currentTurn)
     const kingsPos = kingInCheck ? findKing(board, currentTurn) : null
-    return(
-    <>
-    <div className="board-wrapper">
 
-        {gameOverMessages[status] && (
-            <div className="game-over-banner">{gameOverMessages[status]}</div>
-        )}
+    function formatTime(totalSeconds) {
+        const mins = Math.floor(totalSeconds / 60).toString().padStart(2, '0')
+        const secs = (totalSeconds % 60).toString().padStart(2, '0')
+        return `${mins}:${secs}`
+    }
 
-        <div className="controls">
-            <button onClick={handleUndo} disabled={historyIndex === 0}>
-                Undo
-            </button>
-        </div>
-
-        {/* Promotion Modal - Only shows when a promotion is pending */}
-        
-
-        <div className="Chess-Board">
-            {pendingPromotion !== null && (
-            <div
-                className="promotion-picker"
-                style={{
-                    gridColumn: pendingPromotion.col + 1,
-                    gridRow: currentTurn === 'White' ? '1 / 5' : '5 / 9',
-                }}
-            >
-                {['queen', 'rook', 'bishop', 'knight'].map(pieceType => (
-                    <div
-                        key={pieceType}
-                        className="promotion-option"
-                        onClick={() => handlePromotionChoice(pieceType)}
-                    >
-                        {pieces[currentTurn][pieceType]}
-                    </div>
-                ))}
-            </div>
+    return (
+        <div className="main-layout">
+            {!gameStarted && (
+                <SetupModal
+                    timeControl={timeControl}
+                    setTimeControl={setTimeControl}
+                    increment={increment}
+                    setIncrement={setIncrement}
+                    isAiVsAi={isAiVsAi}
+                    setIsAiVsAi={setIsAiVsAi}
+                    onStartMatch={handleStartMatch}
+                />
             )}
-            {board.map((row, rowIndex) => (
-                <React.Fragment key={rowIndex}>
-                    {row.map((col, colIndex) => (
-                        <div
-                            className={`${(rowIndex + colIndex) % 2 === 0 ? 'lightSquare' : 'darkSquare'}${
-                            kingsPos && kingsPos.row === rowIndex && kingsPos.col === colIndex ? ' in-check' : ''
-                        }${
-                            lastMove && (
-                                (lastMove.from.row === rowIndex && lastMove.from.col === colIndex) ||
-                                (lastMove.to.row === rowIndex && lastMove.to.col === colIndex)
-                            ) ? ' last-move-highlight' : ''
-                        }`}
-                            key={colIndex}
-                            onClick={() => handleSelectedSquare(rowIndex, colIndex)}
-                        >
-                            {col ? pieces[col.color][col.piece] : null}
-                            {bubbles.some(move => move.row === rowIndex && move.col === colIndex) ? (
-                                <div className="moveBubble"></div>
-                            ) : null}
-                        </div>
-                    ))}
-                </React.Fragment>
-            ))}
-        </div>
 
-    </div>
-    </>
-)
+            {/* LEFT COLUMN: Performance Panel */}
+            <div className="layout-column left">
+                <PerformancePanel stats={aiStats} />
+            </div>
+
+            {/* CENTER COLUMN: Chessboard */}
+            <div className="layout-column center">
+                <div className="board-wrapper">
+                    {gameOverMessages[status] && (
+                        <div className="game-over-banner">{gameOverMessages[status]}</div>
+                    )}
+
+                    <div className="controls">
+                        <button onClick={handleUndo} disabled={historyIndex === 0}>
+                            Undo
+                        </button>
+                    </div>
+
+                    <div className="Chess-Board">
+                        {pendingPromotion !== null && (
+                            <div
+                                className="promotion-picker"
+                                style={{
+                                    gridColumn: pendingPromotion.col + 1,
+                                    gridRow: currentTurn === 'White' ? '1 / 5' : '5 / 9',
+                                }}
+                            >
+                                {['queen', 'rook', 'bishop', 'knight'].map(pieceType => (
+                                    <div
+                                        key={pieceType}
+                                        className="promotion-option"
+                                        onClick={() => handlePromotionChoice(pieceType)}
+                                    >
+                                        {pieces[currentTurn][pieceType]}
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                        {board.map((row, rowIndex) => (
+                            <React.Fragment key={rowIndex}>
+                                {row.map((col, colIndex) => (
+                                    <div
+                                        className={`${(rowIndex + colIndex) % 2 === 0 ? 'lightSquare' : 'darkSquare'}${
+                                            kingsPos && kingsPos.row === rowIndex && kingsPos.col === colIndex ? ' in-check' : ''
+                                        }${
+                                            lastMove && (
+                                                (lastMove.from.row === rowIndex && lastMove.from.col === colIndex) ||
+                                                (lastMove.to.row === rowIndex && lastMove.to.col === colIndex)
+                                            ) ? ' last-move-highlight' : ''
+                                        }`}
+                                        key={colIndex}
+                                        onClick={() => handleSelectedSquare(rowIndex, colIndex)}
+                                    >
+                                        {col ? pieces[col.color][col.piece] : null}
+                                        {bubbles.some(move => move.row === rowIndex && move.col === colIndex) ? (
+                                            <div className="moveBubble"></div>
+                                        ) : null}
+                                    </div>
+                                ))}
+                            </React.Fragment>
+                        ))}
+                    </div>
+                </div>
+            </div>
+
+            {/* RIGHT COLUMN: Live Timers */}
+            <div className="layout-column right">
+                <div className="timer-panel">
+                    <div className="timer-display black-timer">{formatTime(blackTime)}</div>
+                    <div className="timer-divider" />
+                    <div className="timer-display white-timer">{formatTime(whiteTime)}</div>
+                </div>
+            </div>
+        </div>
+    )
 }

@@ -42,112 +42,86 @@ function nextEnPassantTarget(board, move){
     return null
 }
 
+export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget = null) {
+  const stats = {
+    depth,
+    positionsEvaluated: 0,
+    checkmatesFound: 0,
+    transpositions: 0,
+    bestMove: null,
+    evalScore: 0,
+    timeMs: 0,
+    nps: 0
+  }
 
-export function minimax(board, depth, maximizingPlayer, enPassantTarget, alpha = -Infinity, beta = Infinity){
-    if (depth === 0) {
-        return {score: boardEvaluate(board), move:null}
+  const startTime = performance.now()
+
+  // Internal recursive search
+  function search(board, currentDepth, isMax, target, alpha = -Infinity, beta = Infinity) {
+    stats.positionsEvaluated++ // Count leaf and node visits
+
+    if (currentDepth === 0) {
+      return { score: boardEvaluate(board), move: null }
     }
-    
-    const currentTurn = maximizingPlayer ? 'White' : 'Black';
-    const legalMoves = getAllMoves(board, currentTurn, enPassantTarget);
 
+    const currentTurn = isMax ? 'White' : 'Black'
+    const legalMoves = getAllMoves(board, currentTurn, target)
 
-    // Terminal state check (Checkmate / Stalemate)
+    // Checkmate / Stalemate Terminal check
     if (legalMoves.length === 0) {
-        const kingPos = findKing(board, currentTurn)
-        const inCheck = isKingInCheck(board, currentTurn, kingPos)
-        const score = inCheck ? (maximizingPlayer ? -99999 - depth : 99999 + depth): 0
+      const kingPos = findKing(board, currentTurn)
+      const inCheck = isKingInCheck(board, currentTurn, kingPos)
+      if (inCheck) {
+        stats.checkmatesFound++
+        const score = isMax ? -99999 - currentDepth : 99999 + currentDepth
         return { score, move: null }
+      }
+      return { score: 0, move: null }
     }
+
     let bestMove = null
-    if (maximizingPlayer) {
-        let maxEval = -Infinity;
 
-        for (const move of legalMoves) {
+    if (isMax) {
+      let maxEval = -Infinity
+      for (const move of legalMoves) {
+        const undo = makeMoveInPlace(board, move.from.row, move.from.col, move.to.row, move.to.col)
+        const result = search(board, currentDepth - 1, false, move.isEnPassant, alpha, beta)
+        unmakeMove(board, undo)
 
-            const nextTarget = nextEnPassantTarget(board, move) // compute BEFORE mutating
-
-            // 1. Mutate board in place
-            const undoInfo = makeMoveInPlace(board, move.from.row, move.from.col, move.to.row, move.to.col)
-
-            // 2. Recurse down search tree
-            const result = minimax(board, depth - 1, false, move.isEnPassant);
-
-            // 3. Unmake move to reset board state for next iteration
-            unmakeMove(board, undoInfo);
-
-            // 4. Compare evaluations
-            if (result.score > maxEval) {
-                maxEval = result.score;
-                bestMove = move;
-            }
-            // 5. Update Alpha
-            alpha = Math.max(alpha, result.score);
-
-            // 6. Prune branch (Beta Cutoff)
-            if (beta <= alpha) {
-                break; // Skip evaluating remaining legal moves for White
-            }
+        if (result.score > maxEval) {
+          maxEval = result.score
+          bestMove = move
         }
-        return {
-            score: maxEval,
-            move: bestMove
-        }
-
+        alpha = Math.max(alpha, result.score)
+        if (beta <= alpha) break
+      }
+      return { score: maxEval, move: bestMove }
     } else {
-        let minEval = Infinity;
+      let minEval = Infinity
+      for (const move of legalMoves) {
+        const undo = makeMoveInPlace(board, move.from.row, move.from.col, move.to.row, move.to.col)
+        const result = search(board, currentDepth - 1, true, move.isEnPassant, alpha, beta)
+        unmakeMove(board, undo)
 
-        for (const move of legalMoves) {
-
-            const nextTarget = nextEnPassantTarget(board, move) // compute BEFORE mutating
-
-            // 1. Mutate board in place
-            const undoInfo = makeMoveInPlace(board, move.from.row, move.from.col, move.to.row, move.to.col);
-
-            // 2. Recurse down search tree
-            const result = minimax(board, depth - 1, true, move.isEnPassant);
-
-            // 3. Unmake move to reset board state for next iteration
-            unmakeMove(board, undoInfo);
-
-            // 4. Compare evaluations
-            if (result.score < minEval) {
-                minEval = result.score;
-                bestMove = move;
-            }
-
-            beta = Math.min(beta, result.score);
-
-            // 6. Prune branch (Alpha Cutoff)
-            if (beta <= alpha) {
-                break; // Skip evaluating remaining legal moves for Black
-            }
+        if (result.score < minEval) {
+          minEval = result.score
+          bestMove = move
         }
-        return {
-            score: minEval,
-            move: bestMove
-        }
+        beta = Math.min(beta, result.score)
+        if (beta <= alpha) break
+      }
+      return { score: minEval, move: bestMove }
     }
+  }
+
+  const result = search(board, depth, maximizingPlayer, enPassantTarget) // eval and best move
+
+  const endTime = performance.now()
+  stats.timeMs = Math.round(endTime - startTime)
+  stats.nps = stats.timeMs > 0 ? Math.round((stats.positionsEvaluated / stats.timeMs) * 1000) : 0
+  stats.bestMove = result.move
+  stats.evalScore = result.score
+
+  return { result, stats }
 }
 
-
-// export function getAiMoveWithTimeLimit(board, maxTimeMs = 100) {
-//     const startTime = Date.now();
-//     let bestMove = null;
-
-//     try {
-//         // Incrementally search deeper until time runs out
-//         for (let depth = 1; depth <= 30; depth++) {
-//             // Check if we already spent over the limit before starting a deeper search
-//             if (Date.now() - startTime >= maxTimeMs) break;
-
-//             const result = minimax(board, depth, ...);
-//             bestMove = result.move; // Save the complete search result from this depth
-//         }
-//     } catch (e) {
-//         if (e.message !== "TIMEOUT") throw e;
-//         // If timed out mid-depth, bestMove still holds the completed result from depth-1!
-//     }
-
-//     return bestMove;
-// }

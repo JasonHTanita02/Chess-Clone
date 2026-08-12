@@ -1,0 +1,56 @@
+.performance-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background-color: #1e1e1e; /* Dark background matching screenshot */
+  padding: 24px;
+  border-radius: 8px;
+  font-family: 'Courier New', Courier, monospace; /* Clean monospaced look */
+  font-size: 1.25rem;
+  font-weight: 600;
+  min-width: 320px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.metric-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* Vibrant color coding matching screenshot */
+.metric-row.depth {
+  color: #ff5555; /* Coral Red */
+}
+
+.metric-row.positions {
+  color: #ffb86c; /* Warm Orange */
+}
+
+.metric-row.checkmates {
+  color: #50fa7b; /* Vibrant Green */
+}
+
+.metric-row.transpositions {
+  color: #8be9fd; /* Cyan / Ice Blue */
+}
+
+.metric-row.move {
+  color: #bd93f9; /* Soft Lavender */
+}
+
+.metric-row.eval {
+  color: #ff79c6; /* Neon Pink / Purple */
+}
+
+.metric-row.time {
+  color: #f1fa8c; /* Soft Yellow */
+}
+
+.metric-label {
+  margin-right: 12px;
+}
+
+.metric-value {
+  font-weight: 700;
+}

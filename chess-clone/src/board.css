@@ -1,37 +1,76 @@
-.Chess-Board{
-    display: grid;
-    grid-template-columns: repeat(8, 1fr);
-    grid-template-rows: repeat(8, 1fr);
-    aspect-ratio: 1/1;
-    width: 90vw;
-    max-width: 640px;
+/* board.css */
+
+/* Main 3-Column Layout */
+.main-layout {
+  display: grid;
+  grid-template-columns: 1fr minmax(auto, 640px) 1fr;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  width: 100vw;
+  background-color: #1a1a1a;
+  padding: 20px;
+  box-sizing: border-box;
 }
 
-.board-wrapper{
+/* Column Wrappers */
+.layout-column {
   display: flex;
   justify-content: center;
   align-items: center;
-  min-height: 100vh;
-  width: 100vw;
+  width: 100%;
 }
 
-.lightSquare, .darkSquare{
+.layout-column.left {
+  justify-content: flex-start;
+  padding-left: 20px;
+}
+
+.layout-column.center {
+  justify-content: center;
+}
+
+.layout-column.right {
+  justify-content: flex-end;
+  padding-right: 20px;
+}
+
+/* Board Wrapper */
+.board-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Board Styling */
+.Chess-Board {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  aspect-ratio: 1 / 1;
+  width: 80vw;
+  max-width: 600px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+/* Square Styling */
+.lightSquare, .darkSquare {
   position: relative;
   display: flex;
   justify-content: center;
   align-items: center;
-
 }
 
-.lightSquare{
+.lightSquare {
   background-color: rgb(240, 217, 181);
 }
 
-.darkSquare{
+.darkSquare {
   background-color: rgb(181, 136, 99);
 }
 
-.moveBubble{
+/* Move Indicator Bubbles */
+.moveBubble {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -39,10 +78,10 @@
   border-radius: 50%; 
   width: 25%;
   height: 25%;
-  background-color: rgba(0, 128, 0, 0.6)
+  background-color: rgba(0, 128, 0, 0.6);
 }
 
-
+/* Check Highlight Animation */
 .in-check {
   position: relative;
 }
@@ -67,7 +106,7 @@
   50% { opacity: 1; }
 }
 
-
+/* Last Move Highlight */
 .last-move-highlight {
   position: relative;
 }
@@ -80,3 +119,26 @@
   pointer-events: none;
 }
 
+/* Timer Panel Styling (Right Column) */
+.timer-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  width: 200px;
+}
+
+.timer-display {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-size: 3rem;
+  font-weight: 300;
+  color: #e0e0e0;
+  letter-spacing: 2px;
+}
+
+.timer-divider {
+  width: 100%;
+  height: 1px;
+  background-color: #444;
+}
