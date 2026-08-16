@@ -135,22 +135,21 @@ export function CreateBoard() {
 
     // AI Move Effect
     useEffect(() => {
-        if (!gameStarted || status !== 'PLAYING' || pendingPromotion) return
-        const isAiTurn = isAiVsAi || currentTurn === 'Black'
-        if (!isAiTurn) return
+    if (!gameStarted || status !== 'PLAYING' || pendingPromotion) return
+    if (historyIndex !== history.length - 1) return   // not at the tip — user is browsing history, don't auto-move
+    const isAiTurn = isAiVsAi || currentTurn === 'Black'
+    if (!isAiTurn) return
 
-        const timer = setTimeout(() => {
-            const isMaximizing = currentTurn === 'White'
-            const { result, stats } = minimaxWithStats(board, 4, isMaximizing, enPassantTarget)
-
-            setAiStats(stats)
-
-            if (result && result.move) {
-                tryMove(result.move.from, result.move.to)
-            }
-        }, 250)
-        return () => clearTimeout(timer)
-    }, [historyIndex, isAiVsAi, gameStarted])
+    const timer = setTimeout(() => {
+        const isMaximizing = currentTurn === 'White'
+        const { result, stats } = minimaxWithStats(board, 6, isMaximizing, enPassantTarget)
+        setAiStats(stats)
+        if (result && result.move) {
+            tryMove(result.move.from, result.move.to)
+        }
+    }, 250)
+    return () => clearTimeout(timer)
+}, [historyIndex, isAiVsAi, gameStarted])
 
     useEffect(() => {
         if (pendingPromotion) {

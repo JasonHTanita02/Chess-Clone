@@ -74,7 +74,7 @@ function moveOrder(board, move){
     
     // MVV-LVA: capturing is scored by (victim value - attacker value/10)
     if (victim){
-      score += 1000 + (pieceValues[victim] - pieceValues[attacker] / 10)
+      score += 1000 + (pieceValues[victim.piece] - pieceValues[attacker.piece] / 10)
     }
 
     if (attacker.piece === 'pawn' && (move.to.row === 0 || move.to.row === 7)){
@@ -83,7 +83,7 @@ function moveOrder(board, move){
 
     // Penalize moving into a pawn-attacked square
     if (pawnAttacking(board, move, attacker.color)) {
-        score -= pieceValues[attacker]
+        score -= pieceValues[attacker.piece]
     }
 
     return score
@@ -210,4 +210,3 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
 
   return { result, stats }
 }
-
