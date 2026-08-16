@@ -2,6 +2,7 @@ import { boardEvaluate } from '../engine/pst.js'
 import { findLegalMoves} from '../engine/legalMoves.js'
 import { findKing, isKingInCheck, getPinnedSquares } from '../engine/check.js'
 import {makeMoveInPlace, unmakeMove} from '../engine/moveMutation.js'
+import { computeInitialHash, updateHashForMove } from '../engine/zobrist.js'
 
 function getAllMoves(board, color, enPassantTarget){
     const kingPos = findKing(board, color)
@@ -73,7 +74,7 @@ function moveOrder(board, move){
     
     // MVV-LVA: capturing is scored by (victim value - attacker value/10)
     if (victim){
-      score += 1000 + (pieceValues[victim] - pieceValues[attacker] / 10)
+      score += 1000 + (pieceValues[victim.piece] - pieceValues[attacker.piece] / 10)
     }
 
     if (attacker.piece === 'pawn' && (move.to.row === 0 || move.to.row === 7)){
@@ -82,7 +83,7 @@ function moveOrder(board, move){
 
     // Penalize moving into a pawn-attacked square
     if (pawnAttacking(board, move, attacker.color)) {
-        score -= pieceValues[attacker]
+        score -= pieceValues[attacker.piece]
     }
 
     return score
@@ -112,22 +113,35 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
     timeMs: 0,
     nps: 0
   }
+  const transpositionTable = new Map()
+  const rootTurn = maximizingPlayer ? 'White' : 'Black'
+  const initialHash = computeInitialHash(board, rootTurn)
 
   const startTime = performance.now()
 
-  // Internal recursive search
-  function search(board, currentDepth, isMax, target, alpha = -Infinity, beta = Infinity) {
-    stats.positionsEvaluated++ // Count leaf and node visits
+  function search(board, currentDepth, isMax, target, hash, alpha = -Infinity, beta = Infinity) {
+    const originalAlpha = alpha
+    const originalBeta = beta
+
+    // 1. TT LOOKUP
+    const cached = transpositionTable.get(hash)
+    if (cached && cached.depth >= currentDepth) {
+      stats.transpositions++
+      if (cached.flag === 'EXACT') return { score: cached.score, move: cached.bestMove }
+      if (cached.flag === 'LOWERBOUND') alpha = Math.max(alpha, cached.score)
+      if (cached.flag === 'UPPERBOUND') beta = Math.min(beta, cached.score)
+      if (alpha >= beta) return { score: cached.score, move: cached.bestMove }
+    }
+
+    stats.positionsEvaluated++
 
     if (currentDepth === 0) {
       return { score: boardEvaluate(board), move: null }
     }
 
     const currentTurn = isMax ? 'White' : 'Black'
-    const legalMoves = getAllMoves(board, currentTurn, target) // Filter moves by move ordering
+    const legalMoves = getAllMoves(board, currentTurn, target)
 
-
-    // Checkmate / Stalemate Terminal check
     if (legalMoves.length === 0) {
       const kingPos = findKing(board, currentTurn)
       const inCheck = isKingInCheck(board, currentTurn, kingPos)
@@ -139,44 +153,54 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
       return { score: 0, move: null }
     }
 
-    legalMoves.sort((a,b) => moveOrder(board, b) - moveOrder(board,a))
-    // console.log(legalMoves)
+    legalMoves.sort((a, b) => moveOrder(board, b) - moveOrder(board, a))
+
     let bestMove = null
+    let bestScore
 
     if (isMax) {
-      let maxEval = -Infinity
+      bestScore = -Infinity
       for (const move of legalMoves) {
         const undo = makeMoveInPlace(board, move.from.row, move.from.col, move.to.row, move.to.col)
-        const result = search(board, currentDepth - 1, false, move.isEnPassant, alpha, beta)
+        const newHash = updateHashForMove(hash, undo)
+        const result = search(board, currentDepth - 1, false, move.isEnPassant, newHash, alpha, beta)
         unmakeMove(board, undo)
 
-        if (result.score > maxEval) {
-          maxEval = result.score
+        if (result.score > bestScore) {
+          bestScore = result.score
           bestMove = move
         }
         alpha = Math.max(alpha, result.score)
         if (beta <= alpha) break
       }
-      return { score: maxEval, move: bestMove }
     } else {
-      let minEval = Infinity
+      bestScore = Infinity
       for (const move of legalMoves) {
         const undo = makeMoveInPlace(board, move.from.row, move.from.col, move.to.row, move.to.col)
-        const result = search(board, currentDepth - 1, true, move.isEnPassant, alpha, beta)
+        const newHash = updateHashForMove(hash, undo)
+        const result = search(board, currentDepth - 1, true, move.isEnPassant, newHash, alpha, beta)
         unmakeMove(board, undo)
 
-        if (result.score < minEval) {
-          minEval = result.score
+        if (result.score < bestScore) {
+          bestScore = result.score
           bestMove = move
         }
         beta = Math.min(beta, result.score)
         if (beta <= alpha) break
       }
-      return { score: minEval, move: bestMove }
     }
+
+    // 2. TT STORE — flag determined by comparing bestScore to the ORIGINAL window
+    let flag = 'EXACT'
+    if (bestScore <= originalAlpha) flag = 'UPPERBOUND'
+    else if (bestScore >= originalBeta) flag = 'LOWERBOUND'
+
+    transpositionTable.set(hash, { depth: currentDepth, score: bestScore, bestMove, flag })
+
+    return { score: bestScore, move: bestMove }
   }
 
-  const result = search(board, depth, maximizingPlayer, enPassantTarget) // eval and best move
+  const result = search(board, depth, maximizingPlayer, enPassantTarget, initialHash)
 
   const endTime = performance.now()
   stats.timeMs = Math.round(endTime - startTime)
@@ -186,4 +210,3 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
 
   return { result, stats }
 }
-
