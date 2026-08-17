@@ -2,7 +2,7 @@ import { boardEvaluate } from '../engine/pst.js'
 import { findLegalMoves} from '../engine/legalMoves.js'
 import { findKing, isKingInCheck, getPinnedSquares } from '../engine/check.js'
 import {makeMoveInPlace, unmakeMove} from '../engine/moveMutation.js'
-import { computeInitialHash, updateHashForMove } from '../engine/zobrist.js'
+import { computeInitialHash, updateHashForMove, updateCastlingHash, zobristCastlingRights} from '../engine/zobrist.js'
 
 function getAllMoves(board, color, enPassantTarget){
     const kingPos = findKing(board, color)
@@ -115,6 +115,7 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
   }
   const transpositionTable = new Map()
   const rootTurn = maximizingPlayer ? 'White' : 'Black'
+  //Maybe feed FEN string to compute hash on starting board
   const initialHash = computeInitialHash(board, rootTurn)
 
   const startTime = performance.now()
@@ -161,8 +162,12 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
     if (isMax) {
       bestScore = -Infinity
       for (const move of legalMoves) {
+        const rightsBefore = zobristCastlingRights(board) 
         const undo = makeMoveInPlace(board, move.from.row, move.from.col, move.to.row, move.to.col)
-        const newHash = updateHashForMove(hash, undo)
+        const rightsAfter = zobristCastlingRights(board)
+        let newHash = updateHashForMove(hash, undo)
+        newHash = updateCastlingHash(newHash, rightsBefore, rightsAfter)
+
         const result = search(board, currentDepth - 1, false, move.isEnPassant, newHash, alpha, beta)
         unmakeMove(board, undo)
 
@@ -176,8 +181,11 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
     } else {
       bestScore = Infinity
       for (const move of legalMoves) {
+        const rightsBefore = zobristCastlingRights(board)
         const undo = makeMoveInPlace(board, move.from.row, move.from.col, move.to.row, move.to.col)
-        const newHash = updateHashForMove(hash, undo)
+        const rightsAfter = zobristCastlingRights(board)
+        let newHash = updateHashForMove(hash, undo)
+        newHash = updateCastlingHash(newHash, rightsBefore, rightsAfter)
         const result = search(board, currentDepth - 1, true, move.isEnPassant, newHash, alpha, beta)
         unmakeMove(board, undo)
 

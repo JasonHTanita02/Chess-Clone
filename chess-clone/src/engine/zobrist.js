@@ -9,6 +9,57 @@ function random32() {
 
 export const zobristKeys = {}
 
+
+export const castlingKeys = {
+    whiteKingSide: random32(),
+    whiteQueenSide: random32(),
+    blackKingSide: random32(),
+    blackQueenSide: random32()
+}
+
+
+export function zobristCastlingRights(board){
+   const WK = board[7][7]
+   const WQ = board[7][0]
+   const BK = board[0][7]
+   const BQ = board[0][0]
+
+   let FEN = ""
+   const whiteKing = board[7][4]
+   const blackKing = board[0][4]
+
+   let kingSideW = false
+   let queenSideW = false
+
+   let kingSideB = false
+   let queenSideB= false
+
+   if (whiteKing && whiteKing.piece === 'king' && whiteKing.color === 'White' && !whiteKing.hasMoved){
+      if (WK && WK.piece === 'rook' && !WK.hasMoved && WK.color === 'White'){
+         kingSideW = true
+      }
+      if (WQ && WQ.piece === 'rook' && !WQ.hasMoved && WQ.color === 'White'){
+         queenSideW = true
+      }
+   }
+
+   if (blackKing && blackKing.piece === 'king' && blackKing.color === 'Black' && !blackKing.hasMoved){
+      if (BK && BK.piece === 'rook' && BK.color === 'Black' && !BK.hasMoved){
+         kingSideB = true
+      }
+      if (BQ && BQ.piece === 'rook' && BQ.color === 'Black' && !BQ.hasMoved){
+         queenSideB = true
+      }
+   }
+
+   return {
+        whiteKingSide: kingSideW,
+        whiteQueenSide: queenSideW,
+        blackKingSide: kingSideB,
+        blackQueenSide: queenSideB
+   }
+}
+
 //Generates a random 32 bit number for each piece/color being at a specific board.
 for (const color of COLORS) {
     zobristKeys[color] = {}
@@ -23,7 +74,18 @@ for (const color of COLORS) {
 export const zobristSideToMove = random32() // XORed in only when it's Black's turn (or pick a convention)
 
 
+export function updateCastlingHash(hash, before, after){
+    if (before.whiteKingSide !== after.whiteKingSide) hash^= castlingKeys.whiteKingSide
+    if (before.whiteQueenSide !== after.whiteQueenSide) hash^= castlingKeys.whiteQueenSide
+    if (before.blackKingSide !== after.blackKingSide) hash^= castlingKeys.blackKingSide
+    if (before.blackQueenSide !== after.blackQueenSide) hash^= castlingKeys.blackQueenSide
+
+    return hash
+}
+
 export function computeInitialHash(board, sideToMove) {
+    //This computes the pieces and side to move. 
+    //TODO: Castling / enpassant
     let hash = 0
     for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 8; c++) {
@@ -35,6 +97,13 @@ export function computeInitialHash(board, sideToMove) {
         }
     }
     if (sideToMove === 'Black') hash ^= zobristSideToMove
+
+    const rights = zobristCastlingRights(board)
+
+    if (rights.whiteKingSide) hash^= castlingKeys.whiteKingSide
+    if (rights.whiteQueenSide) hash^= castlingKeys.whiteQueenSide
+    if (rights.blackKingSide) hash ^= castlingKeys.blackKingSide
+    if (rights.blackQueenSide) hash^= castlingKeys.blackQueenSide
     return hash
 }
 
