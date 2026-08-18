@@ -12,7 +12,7 @@ export function createInitialGameState(FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP
 
     const state = FEN.trim().split(/\s+/)
     
-    console.log(state)
+    // console.log(state)
     const inititalBoard = state[0]
     const currTurn = state[1] === 'w' ? 'White': 'Black'
     const castlingRights = state[2]
