@@ -9,7 +9,16 @@ function random32() {
 
 export const zobristKeys = {}
 
-
+export const enPassantKeys = {
+    0: random32(),
+    1: random32(),
+    2: random32(),
+    3: random32(),
+    4: random32(),
+    5: random32(),
+    6: random32(),
+    7: random32()
+}
 export const castlingKeys = {
     whiteKingSide: random32(),
     whiteQueenSide: random32(),
@@ -24,7 +33,6 @@ export function zobristCastlingRights(board){
    const BK = board[0][7]
    const BQ = board[0][0]
 
-   let FEN = ""
    const whiteKing = board[7][4]
    const blackKing = board[0][4]
 
@@ -108,8 +116,9 @@ export function computeInitialHash(board, sideToMove) {
 }
 
 
-export function updateHashForMove(hash, undo) {
-    const { movedPiece, fromRow, fromCol, capturedPiece, capturedRow, capturedCol, promoted } = undo
+
+export function updateHashForMove(hash, undo, prevEnPassantCol) {
+    const { movedPiece, fromRow, fromCol, toRow, toCol, capturedPiece, capturedRow, capturedCol, promoted } = undo
     const fromSq = fromRow * 8 + fromCol
 
     //step 1 remove mover from origin square
@@ -121,6 +130,16 @@ export function updateHashForMove(hash, undo) {
         hash ^= zobristKeys[capturedPiece.color][capturedPiece.piece][capSq]
     }
 
+    // Clear whatever en passant target existed BEFORE this move — it's stale after one ply no matter what
+    if (prevEnPassantCol !== null && prevEnPassantCol !== undefined){
+        hash ^= enPassantKeys[prevEnPassantCol]
+    }
+
+    if (movedPiece.piece === 'pawn' && fromCol === toCol && Math.abs(toRow - fromRow) === 2){
+        hash ^= enPassantKeys[toCol]
+    }
+
+
     //Castling moves two pieces
     //step 1 already removed king from its moved spot
     if (undo.isCastle) {
@@ -129,7 +148,7 @@ export function updateHashForMove(hash, undo) {
         hash ^= zobristKeys[movedPiece.color][movedPiece.piece][toSq] // move king back
         hash ^= zobristKeys[rook.color]['rook'][fromRow * 8 + rookFromCol] // rook leaves
         hash ^= zobristKeys[rook.color]['rook'][fromRow * 8 + rookToCol] // rook lands
-    } else {
+    }else {
         //normal move / promotion case
         const toSq = undo.toRow * 8 + undo.toCol
         // place mover at destination — 'queen' if promoted, else original type
