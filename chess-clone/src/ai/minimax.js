@@ -121,6 +121,10 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
   const startTime = performance.now()
 
   function search(board, currentDepth, isMax, target, hash, alpha = -Infinity, beta = Infinity) {
+      // at the top of search(), right after the TT lookup block
+  if (currentDepth === depth - 2) {  // adjust to whatever ply you want to inspect
+      console.log('hash at ply', depth - currentDepth, '=', hash.toString(16))
+  }
     const originalAlpha = alpha
     const originalBeta = beta
 
@@ -162,13 +166,16 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
     if (isMax) {
       bestScore = -Infinity
       for (const move of legalMoves) {
+        const epTarget = nextEnPassantTarget(board, move) // NEW target, for the next recursion level
+        const prevEnPassantCol = target ? target.col : null    // OLD target, for clearing in the hash
+
         const rightsBefore = zobristCastlingRights(board) 
         const undo = makeMoveInPlace(board, move.from.row, move.from.col, move.to.row, move.to.col)
         const rightsAfter = zobristCastlingRights(board)
-        let newHash = updateHashForMove(hash, undo)
+        let newHash = updateHashForMove(hash, undo, prevEnPassantCol)
         newHash = updateCastlingHash(newHash, rightsBefore, rightsAfter)
 
-        const result = search(board, currentDepth - 1, false, move.isEnPassant, newHash, alpha, beta)
+        const result = search(board, currentDepth - 1, false, epTarget, newHash, alpha, beta)
         unmakeMove(board, undo)
 
         if (result.score > bestScore) {
@@ -181,12 +188,15 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
     } else {
       bestScore = Infinity
       for (const move of legalMoves) {
+        const epTarget = nextEnPassantTarget(board, move) // NEW target, for the next recursion level
+        const prevEnPassantCol = target ? target.col : null    // OLD target, for clearing in the hash
+
         const rightsBefore = zobristCastlingRights(board)
         const undo = makeMoveInPlace(board, move.from.row, move.from.col, move.to.row, move.to.col)
         const rightsAfter = zobristCastlingRights(board)
-        let newHash = updateHashForMove(hash, undo)
+        let newHash = updateHashForMove(hash, undo, prevEnPassantCol)
         newHash = updateCastlingHash(newHash, rightsBefore, rightsAfter)
-        const result = search(board, currentDepth - 1, true, move.isEnPassant, newHash, alpha, beta)
+        const result = search(board, currentDepth - 1, true, prevEnPassantCol, newHash, alpha, beta)
         unmakeMove(board, undo)
 
         if (result.score < bestScore) {
