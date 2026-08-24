@@ -73,12 +73,5 @@ export function createInitialBoard(FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNB
 
    }
 
-
-   // for (let col = 0; col < 8; col++){
-   //    board[0][col] = {color: 'Black', piece: backRank[col], hasMoved: false}
-   //    board[1][col] = {color: 'Black', piece: "pawn", hasMoved: false}
-   //    board[6][col] = {color: 'White', piece: 'pawn', hasMoved: false}
-   //    board[7][col] = {color: 'White', piece: backRank[col], hasMoved: false}
-   // }
    return board
 }

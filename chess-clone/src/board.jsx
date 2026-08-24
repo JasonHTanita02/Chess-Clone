@@ -151,6 +151,7 @@ export function CreateBoard() {
     return () => clearTimeout(timer)
 }, [historyIndex, isAiVsAi, gameStarted])
 
+    //Currently hardcoded to autopromote to a queen.
     useEffect(() => {
         if (pendingPromotion) {
             const isAiTurn = isAiVsAi || currentTurn === 'Black'

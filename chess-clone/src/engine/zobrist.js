@@ -91,10 +91,11 @@ export function updateCastlingHash(hash, before, after){
     return hash
 }
 
-export function computeInitialHash(board, sideToMove) {
+export function computeInitialHash(board, sideToMove, enPassantTarget) {
     //This computes the pieces and side to move. 
     //TODO: Castling / enpassant
     let hash = 0
+    //Hashes all pieces
     for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 8; c++) {
             const piece = board[r][c]
@@ -104,14 +105,21 @@ export function computeInitialHash(board, sideToMove) {
             }
         }
     }
+    //Hashes turn
     if (sideToMove === 'Black') hash ^= zobristSideToMove
 
     const rights = zobristCastlingRights(board)
 
+    //Hashes castling rights
     if (rights.whiteKingSide) hash^= castlingKeys.whiteKingSide
     if (rights.whiteQueenSide) hash^= castlingKeys.whiteQueenSide
     if (rights.blackKingSide) hash ^= castlingKeys.blackKingSide
     if (rights.blackQueenSide) hash^= castlingKeys.blackQueenSide
+
+    //Hashes enPassant
+    if(enPassantTarget){
+        hash ^= enPassantKeys[enPassantTarget.col]
+    }
     return hash
 }
 
