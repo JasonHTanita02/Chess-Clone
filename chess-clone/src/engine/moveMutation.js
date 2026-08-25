@@ -1,4 +1,4 @@
-export function makeMoveInPlace(board, fromRow, fromCol, toRow, toCol){
+export function makeMoveInPlace(board, fromRow, fromCol, toRow, toCol, promotionPiece = 'queen'){
     const movedPiece = board[fromRow][fromCol]
 
     const undo = {
@@ -72,7 +72,7 @@ export function makeMoveInPlace(board, fromRow, fromCol, toRow, toCol){
 
 
     if (movedPiece.piece === 'pawn' && (toRow === 0 || toRow === 7)){
-        movedPiece.piece = 'queen'
+        movedPiece.piece = promotionPiece
         undo.promoted = true
     }
     return undo

@@ -22,7 +22,7 @@ export function perft(board, color, enPassantTarget, depth) {
 
       const moves = findLegalMoves(board, color, r, c, enPassantTarget, precomputed)
       for (const move of moves) {
-        const undo = makeMoveInPlace(board, r, c, move.row, move.col)
+        const undo = makeMoveInPlace(board, r, c, move.row, move.col, move.promotion)
 
         let nextEnPassant = null
         if (piece.piece === 'pawn' && Math.abs(move.row - r) === 2) {

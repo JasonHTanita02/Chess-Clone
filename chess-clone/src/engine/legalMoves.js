@@ -47,6 +47,19 @@ export function findLegalMoves(board, color, row, col, enPassant, precomputed){
    const mustVerify = kingInCheck || isKingMoving || isPiecePinned
 
 
+   const PROMOTION_PIECES = ['queen', 'rook', 'bishop', 'knight']
+
+   function pushMove(move){
+      const isPromotion = piece.piece === 'pawn' && (move.row === 0 || move.row === 7)
+      if (isPromotion){
+         for (const promotion of PROMOTION_PIECES){
+            legalMoves.push({ ...move, promotion })
+         }
+      } else {
+         legalMoves.push(move)
+      }
+   }
+
    for (const move of moves){
       const {row: newRow, col: newCol} = move
       // En passant is the one exception even for an unpinned pawn: it
@@ -56,17 +69,17 @@ export function findLegalMoves(board, color, row, col, enPassant, precomputed){
       // detection -- built around a single piece leaving one square --
       // doesn't account for. So it always gets the full simulation.
       if (!mustVerify && !move.isEnPassant){
-         legalMoves.push(move)
+         pushMove(move)
          continue
       }
- 
+
       const undo = makeMoveInPlace(board, row, col, newRow, newCol)
 
       const testKingPos = isKingMoving ? {row: newRow, col: newCol} : kingPos
 
       //Simulate board state each move, see if our king is in check
       if (!isKingInCheck(board, color, testKingPos)){
-         legalMoves.push(move)
+         pushMove(move)
       }
       unmakeMove(board, undo)
    }

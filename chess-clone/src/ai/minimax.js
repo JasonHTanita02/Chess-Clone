@@ -102,7 +102,8 @@ function nextEnPassantTarget(board, move){
     return null
 }
 
-export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget = null) {
+export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget = null, options = {}) {
+  const { useAlphaBeta = true, useTT = true } = options
   const stats = {
     depth,
     positionsEvaluated: 0,
@@ -127,13 +128,15 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
     const originalBeta = beta
 
     // 1. TT LOOKUP
-    const cached = transpositionTable.get(hash)
-    if (cached && cached.depth >= currentDepth) {
-      stats.transpositions++
-      if (cached.flag === 'EXACT') return { score: cached.score, move: cached.bestMove }
-      if (cached.flag === 'LOWERBOUND') alpha = Math.max(alpha, cached.score)
-      if (cached.flag === 'UPPERBOUND') beta = Math.min(beta, cached.score)
-      if (alpha >= beta) return { score: cached.score, move: cached.bestMove }
+    if (useTT) {
+      const cached = transpositionTable.get(hash)
+      if (cached && cached.depth >= currentDepth) {
+        stats.transpositions++
+        if (cached.flag === 'EXACT') return { score: cached.score, move: cached.bestMove }
+        if (cached.flag === 'LOWERBOUND') alpha = Math.max(alpha, cached.score)
+        if (cached.flag === 'UPPERBOUND') beta = Math.min(beta, cached.score)
+        if (alpha >= beta) return { score: cached.score, move: cached.bestMove }
+      }
     }
 
     stats.positionsEvaluated++
@@ -168,7 +171,7 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
         const prevEnPassantCol = target ? target.col : null    // OLD target, for clearing in the hash
 
         const rightsBefore = zobristCastlingRights(board) //Were checking previous castling rights
-        const undo = makeMoveInPlace(board, move.from.row, move.from.col, move.to.row, move.to.col)
+        const undo = makeMoveInPlace(board, move.from.row, move.from.col, move.to.row, move.to.col, move.promotion)
         const rightsAfter = zobristCastlingRights(board) //Castling rights after
         let newHash = updateHashForMove(hash, undo, prevEnPassantCol) 
         newHash = updateCastlingHash(newHash, rightsBefore, rightsAfter)
@@ -180,8 +183,10 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
           bestScore = result.score
           bestMove = move
         }
-        alpha = Math.max(alpha, result.score)
-        if (beta <= alpha) break
+        if (useAlphaBeta) {
+          alpha = Math.max(alpha, result.score)
+          if (beta <= alpha) break
+        }
       }
     } else {
       bestScore = Infinity
@@ -190,7 +195,7 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
         const prevEnPassantCol = target ? target.col : null    // OLD target, for clearing in the hash
 
         const rightsBefore = zobristCastlingRights(board)
-        const undo = makeMoveInPlace(board, move.from.row, move.from.col, move.to.row, move.to.col)
+        const undo = makeMoveInPlace(board, move.from.row, move.from.col, move.to.row, move.to.col, move.promotion)
         const rightsAfter = zobristCastlingRights(board)
         let newHash = updateHashForMove(hash, undo, prevEnPassantCol)
         newHash = updateCastlingHash(newHash, rightsBefore, rightsAfter)
@@ -201,17 +206,21 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
           bestScore = result.score
           bestMove = move
         }
-        beta = Math.min(beta, result.score)
-        if (beta <= alpha) break
+        if (useAlphaBeta) {
+          beta = Math.min(beta, result.score)
+          if (beta <= alpha) break
+        }
       }
     }
 
     // 2. TT STORE — flag determined by comparing bestScore to the ORIGINAL window
-    let flag = 'EXACT'
-    if (bestScore <= originalAlpha) flag = 'UPPERBOUND'
-    else if (bestScore >= originalBeta) flag = 'LOWERBOUND'
+    if (useTT) {
+      let flag = 'EXACT'
+      if (bestScore <= originalAlpha) flag = 'UPPERBOUND'
+      else if (bestScore >= originalBeta) flag = 'LOWERBOUND'
 
-    transpositionTable.set(hash, { depth: currentDepth, score: bestScore, bestMove, flag })
+      transpositionTable.set(hash, { depth: currentDepth, score: bestScore, bestMove, flag })
+    }
 
     return { score: bestScore, move: bestMove }
   }
