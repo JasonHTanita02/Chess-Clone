@@ -159,8 +159,9 @@ export function updateHashForMove(hash, undo, prevEnPassantCol) {
     }else {
         //normal move / promotion case
         const toSq = undo.toRow * 8 + undo.toCol
-        // place mover at destination — 'queen' if promoted, else original type
-        hash ^= zobristKeys[movedPiece.color][promoted ? 'queen' : movedPiece.piece][toSq]
+        // movedPiece.piece already reflects the promoted type here — makeMoveInPlace
+        // mutated it in place before this runs, for whichever piece was actually chosen
+        hash ^= zobristKeys[movedPiece.color][movedPiece.piece][toSq]
     }
 
     //toggles between each side. If its black turns it removes it otherwise its whites turn it adds it
