@@ -35,10 +35,8 @@ export function createInitialGameState(FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP
 }
 
 export function makeMove(state, from, to){
-    console.log(state)
     const { board, currentTurn, enPassantTarget, halfMoveClock, fullMoveNumber, positionCounts } = state
     const movingPiece = board[from.row][from.col]
-    console.log("from: ",from, "to: ", to)
     //If user selected empty square or enemy piece
     if (!movingPiece || movingPiece.color !== currentTurn){
         return{
@@ -49,7 +47,6 @@ export function makeMove(state, from, to){
     }
 
     const legal = findLegalMoves(board, currentTurn, from.row, from.col, enPassantTarget)
-    console.log("legal moves: ", legal)
     let isLegalMove = false
     for (const move of legal){
         if (move.row === to.row && move.col === to.col){
@@ -66,16 +63,11 @@ export function makeMove(state, from, to){
         }
     }
 
-    //Only reaches here if a valid piece was moved.
-    //No changes to board / turn yet
-    console.log('valid move detected')
-
     //Checks if it was a capture/pawn/castling move
     const wasPawnMove = movingPiece.piece === 'pawn'
     const wasCapture = board[to.row][to.col] !== null || (wasPawnMove && from.col !== to.col)
     const wasCastle = movingPiece.piece === 'king' && Math.abs(to.col - from.col) >= 2
 
-    console.log(wasPawnMove, wasCapture, wasCastle)
     //Applies the move and generates the new board, flip turn to other player
     const newBoardState = applyMove(board, from.row, from.col, to.row, to.col)
 
@@ -89,7 +81,6 @@ export function makeMove(state, from, to){
             row: (from.row + to.row) / 2,
             col: to.col
         }
-        console.log("row: ",nextEnPassantTarget.row , "col: ", nextEnPassantTarget.col)
     }
 
     //if a piece was captured or a pawn was pushed reset halfMoveClock to 0 otherwise add 1

@@ -28,7 +28,7 @@ function runSequence(label, moves) {
     const FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR'
     const board = createInitialBoard(FEN, 'KQkq')
 
-    let hash = computeInitialHash(board, 'White')
+    let hash = computeInitialHash(board, 'White', null)
     let target = null
 
     for (const move of moves) {
@@ -38,7 +38,7 @@ function runSequence(label, moves) {
     }
 
     console.log(`${label} final hash:`, hash.toString(16))
-    return { hash, board }
+    return { hash, board, target }
 }
 
 // e4 (White), e5 (Black), Nf3 (White) — sequence A
@@ -63,5 +63,31 @@ console.log('Hashes match:', resultA.hash === resultB.hash)
 
 // Cross-check against a from-scratch recompute of the final board
 // (side to move after 3 plies, starting White: White, Black, White moved → Black to move next)
-const recomputed = computeInitialHash(resultA.board, 'Black')
+const recomputed = computeInitialHash(resultA.board, 'Black', resultA.target)
 console.log('Incremental vs from-scratch recompute match:', resultA.hash === recomputed)
+
+// Sequences C/D end on a double pawn push (e7-e5), so an en-passant key is
+// still live in the final hash. seqA/seqB above both end on the quiet Nf3,
+// so neither ever exercises the ep-key path in computeInitialHash — this is
+// the case that previously passed the incremental/from-scratch check by
+// accident while bug #2 (missing ep XOR in computeInitialHash) was still live.
+const seqC = [
+    { from: { row: 7, col: 6 }, to: { row: 5, col: 5 } }, // g1-f3 (Nf3)
+    { from: { row: 6, col: 4 }, to: { row: 4, col: 4 } }, // e2-e4
+    { from: { row: 1, col: 4 }, to: { row: 3, col: 4 } }, // e7-e5
+]
+
+// Same three moves, first two swapped — same final position, still ending on e7-e5.
+const seqD = [
+    { from: { row: 6, col: 4 }, to: { row: 4, col: 4 } }, // e2-e4
+    { from: { row: 7, col: 6 }, to: { row: 5, col: 5 } }, // g1-f3 (Nf3)
+    { from: { row: 1, col: 4 }, to: { row: 3, col: 4 } }, // e7-e5
+]
+
+const resultC = runSequence('Sequence C (Nf3, e4, e5) — ends on double push', seqC)
+const resultD = runSequence('Sequence D (e4, Nf3, e5) — ends on double push', seqD)
+
+console.log('EP-ending hashes match:', resultC.hash === resultD.hash)
+
+const recomputedEp = computeInitialHash(resultC.board, 'Black', resultC.target)
+console.log('EP-ending incremental vs from-scratch recompute match:', resultC.hash === recomputedEp)
