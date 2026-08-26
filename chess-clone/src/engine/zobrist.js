@@ -93,7 +93,6 @@ export function updateCastlingHash(hash, before, after){
 
 export function computeInitialHash(board, sideToMove, enPassantTarget) {
     //This computes the pieces and side to move. 
-    //TODO: Castling / enpassant
     let hash = 0
     //Hashes all pieces
     for (let r = 0; r < 8; r++) {

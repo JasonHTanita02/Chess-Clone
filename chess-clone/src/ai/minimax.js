@@ -103,7 +103,7 @@ function nextEnPassantTarget(board, move){
 }
 
 export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget = null, options = {}) {
-  const { useAlphaBeta = true, useTT = true } = options
+  const { useAlphaBeta = true, useTT = true, verifyHash = false } = options
   const stats = {
     depth,
     positionsEvaluated: 0,
@@ -127,6 +127,15 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
     const originalAlpha = alpha
     const originalBeta = beta
 
+
+    if (verifyHash){
+      const playerTurn = isMax ? 'White' : 'Black'
+      const safetyHash = computeInitialHash(board, playerTurn, target)
+
+      if (safetyHash !== hash){
+        throw new Error(`Hash desync at depth ${currentDepth}: incremental=${hash} recomputed=${safetyHash}`)
+      }
+    }
     // 1. TT LOOKUP
     if (useTT) {
       const cached = transpositionTable.get(hash)

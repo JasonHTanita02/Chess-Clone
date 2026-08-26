@@ -18,42 +18,42 @@ const kpEndgame = () => createInitialBoard('8/8/4k3/8/8/4K3/4P3/8', '-')
 describe('minimaxWithStats search invariants', () => {
   describe('startpos', () => {
     it('alpha-beta and plain minimax agree on score (depth 5)', () => {
-      const withAB = minimaxWithStats(startpos(), 5, true, null, { useAlphaBeta: true, useTT: false })
-      const withoutAB = minimaxWithStats(startpos(), 5, true, null, { useAlphaBeta: false, useTT: false })
+      const withAB = minimaxWithStats(startpos(), 5, true, null, { useAlphaBeta: true, useTT: false, verifyHash: true })
+      const withoutAB = minimaxWithStats(startpos(), 5, true, null, { useAlphaBeta: false, useTT: false, verifyHash: true })
       expect(withAB.result.score).toBe(withoutAB.result.score)
     }, 20000)
 
     it('TT on and TT off agree on score (depth 5)', () => {
-      const withTT = minimaxWithStats(startpos(), 5, true, null, { useAlphaBeta: true, useTT: true })
-      const withoutTT = minimaxWithStats(startpos(), 5, true, null, { useAlphaBeta: true, useTT: false })
+      const withTT = minimaxWithStats(startpos(), 5, true, null, { useAlphaBeta: true, useTT: true, verifyHash: true })
+      const withoutTT = minimaxWithStats(startpos(), 5, true, null, { useAlphaBeta: true, useTT: false, verifyHash: true })
       expect(withTT.result.score).toBe(withoutTT.result.score)
     })
   })
 
   describe('kiwipete', () => {
     it('alpha-beta and plain minimax agree on score (depth 4)', () => {
-      const withAB = minimaxWithStats(kiwipete(), 4, true, null, { useAlphaBeta: true, useTT: false })
-      const withoutAB = minimaxWithStats(kiwipete(), 4, true, null, { useAlphaBeta: false, useTT: false })
+      const withAB = minimaxWithStats(kiwipete(), 4, true, null, { useAlphaBeta: true, useTT: false, verifyHash: true })
+      const withoutAB = minimaxWithStats(kiwipete(), 4, true, null, { useAlphaBeta: false, useTT: false, verifyHash: true })
       expect(withAB.result.score).toBe(withoutAB.result.score)
     }, 20000)
 
     it('TT on and TT off agree on score (depth 5)', () => {
-      const withTT = minimaxWithStats(kiwipete(), 5, true, null, { useAlphaBeta: true, useTT: true })
-      const withoutTT = minimaxWithStats(kiwipete(), 5, true, null, { useAlphaBeta: true, useTT: false })
+      const withTT = minimaxWithStats(kiwipete(), 5, true, null, { useAlphaBeta: true, useTT: true, verifyHash: true })
+      const withoutTT = minimaxWithStats(kiwipete(), 5, true, null, { useAlphaBeta: true, useTT: false, verifyHash: true })
       expect(withTT.result.score).toBe(withoutTT.result.score)
     }, 20000)
   })
 
   describe('K+P endgame', () => {
     it('alpha-beta and plain minimax agree on score (depth 5)', () => {
-      const withAB = minimaxWithStats(kpEndgame(), 5, true, null, { useAlphaBeta: true, useTT: false })
-      const withoutAB = minimaxWithStats(kpEndgame(), 5, true, null, { useAlphaBeta: false, useTT: false })
+      const withAB = minimaxWithStats(kpEndgame(), 5, true, null, { useAlphaBeta: true, useTT: false, verifyHash: true })
+      const withoutAB = minimaxWithStats(kpEndgame(), 5, true, null, { useAlphaBeta: false, useTT: false, verifyHash: true })
       expect(withAB.result.score).toBe(withoutAB.result.score)
     })
 
     it('TT on and TT off agree on score (depth 5)', () => {
-      const withTT = minimaxWithStats(kpEndgame(), 5, true, null, { useAlphaBeta: true, useTT: true })
-      const withoutTT = minimaxWithStats(kpEndgame(), 5, true, null, { useAlphaBeta: true, useTT: false })
+      const withTT = minimaxWithStats(kpEndgame(), 5, true, null, { useAlphaBeta: true, useTT: true, verifyHash: true })
+      const withoutTT = minimaxWithStats(kpEndgame(), 5, true, null, { useAlphaBeta: true, useTT: false, verifyHash: true })
       expect(withTT.result.score).toBe(withoutTT.result.score)
     })
   })
