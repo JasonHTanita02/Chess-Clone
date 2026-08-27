@@ -4,13 +4,7 @@ import { applyMove } from './applyMove.js'
 import { makeMoveInPlace, unmakeMove } from './moveMutation.js'
 
 
-// `precomputed`, if passed, is { kingPos, kingInCheck, pinnedSquares } for
-// this position -- computed once by a caller that's about to ask about
-// many pieces (hasNoLegalMoves, getAllMoves) so it isn't recomputed once
-// per piece. If omitted (e.g. board.jsx asking about a single clicked
-// piece), it's computed fresh here. Either way the return value and
-// board side-effects are identical to before -- only the internal cost
-// changes.
+// `precomputed`, if passed, is { kingPos, kingInCheck, pinnedSquares } 
 export function findLegalMoves(board, color, row, col, enPassant, precomputed){
    const moves = validMoves(board, color, row, col, enPassant)  
    const legalMoves = []
@@ -23,26 +17,15 @@ export function findLegalMoves(board, color, row, col, enPassant, precomputed){
    const kingInCheck = precomputed ? precomputed.kingInCheck : isKingInCheck(board, color, kingPos)
    const pinnedSquares = precomputed ? precomputed.pinnedSquares : getPinnedSquares(board, color, kingPos.row, kingPos.col)
 
-   // console.log(pinnedSquares)
 
    
 
    const piece = board[row][col]
-   const isKingMoving = piece.piece === 'king'
+   const pieceType = piece.piece
+   const isKingMoving = pieceType === 'king'
 
-   // console.log(`piece: ${piece} and isKingMoving: ${isKingMoving}`)
    const isPiecePinned = pinnedSquares.has(`${row},${col}`)
-   // console.log(`IspiecePinned value: ${isPiecePinned}`)
 
-
-
-   // A move can only possibly expose our own king if: the king is
-   // already in check (we need to verify this move actually escapes
-   // it), the king itself is what's moving (it could walk into a new
-   // attack), or the moving piece is pinned along a line to the king.
-   // Everything else is provably safe -- moving an unpinned piece while
-   // not in check cannot create a check, so it can skip the expensive
-   // make/unmake + isKingInCheck simulation entirely
 
    const mustVerify = kingInCheck || isKingMoving || isPiecePinned
 
@@ -50,7 +33,7 @@ export function findLegalMoves(board, color, row, col, enPassant, precomputed){
    const PROMOTION_PIECES = ['queen', 'rook', 'bishop', 'knight']
 
    function pushMove(move){
-      const isPromotion = piece.piece === 'pawn' && (move.row === 0 || move.row === 7)
+      const isPromotion = pieceType === 'pawn' && (move.row === 0 || move.row === 7)
       if (isPromotion){
          for (const promotion of PROMOTION_PIECES){
             legalMoves.push({ ...move, promotion })
@@ -62,12 +45,6 @@ export function findLegalMoves(board, color, row, col, enPassant, precomputed){
 
    for (const move of moves){
       const {row: newRow, col: newCol} = move
-      // En passant is the one exception even for an unpinned pawn: it
-      // removes two pawns from the board in one move (the mover's own
-      // square and the captured pawn's square beside it), which can
-      // expose a discovered check along a rank that ordinary pin
-      // detection -- built around a single piece leaving one square --
-      // doesn't account for. So it always gets the full simulation.
       if (!mustVerify && !move.isEnPassant){
          pushMove(move)
          continue

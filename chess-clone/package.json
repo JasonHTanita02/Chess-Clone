@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "test": "vitest run",
+    "test": "vitest run --exclude \"**/perft.deep.test.js\"",
+    "test:deep": "vitest run perft.deep.test.js",
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview"
