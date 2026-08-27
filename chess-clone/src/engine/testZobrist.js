@@ -11,7 +11,7 @@ function nextEnPassantTarget(board, move) {
 }
 
 // Applies one move, returns the updated hash and the new en passant target
-function applyMoveAndHash(board, move, hash, currentTarget) {
+function applyMoveAndHash(board, move, hashHigh, hashLow, currentTarget) {
     const epTarget = nextEnPassantTarget(board, move)
     const prevEnPassantCol = currentTarget ? currentTarget.col : null
 
@@ -19,26 +19,27 @@ function applyMoveAndHash(board, move, hash, currentTarget) {
     const undo = makeMoveInPlace(board, move.from.row, move.from.col, move.to.row, move.to.col)
     const rightsAfter = zobristCastlingRights(board)
 
-    let newHash = updateHashForMove(hash, undo, prevEnPassantCol)
-    newHash = updateCastlingHash(newHash, rightsBefore, rightsAfter)
-    return { newHash, newTarget: epTarget }
+    const afterMove = updateHashForMove(hashHigh, hashLow, undo, prevEnPassantCol)
+    const afterCastling = updateCastlingHash(afterMove.hash_high, afterMove.hash_low, rightsBefore, rightsAfter)
+    return { newHashHigh: afterCastling.hash_high, newHashLow: afterCastling.hash_low, newTarget: epTarget }
 }
 
 function runSequence(label, moves) {
     const FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR'
     const board = createInitialBoard(FEN, 'KQkq')
 
-    let hash = computeInitialHash(board, 'White', null)
+    let { hash_high: hashHigh, hash_low: hashLow } = computeInitialHash(board, 'White', null)
     let target = null
 
     for (const move of moves) {
-        const result = applyMoveAndHash(board, move, hash, target)
-        hash = result.newHash
+        const result = applyMoveAndHash(board, move, hashHigh, hashLow, target)
+        hashHigh = result.newHashHigh
+        hashLow = result.newHashLow
         target = result.newTarget
     }
 
-    console.log(`${label} final hash:`, hash.toString(16))
-    return { hash, board, target }
+    console.log(`${label} final hash:`, hashHigh.toString(16), hashLow.toString(16))
+    return { hashHigh, hashLow, board, target }
 }
 
 // e4 (White), e5 (Black), Nf3 (White) — sequence A
@@ -59,12 +60,12 @@ const seqB = [
 const resultA = runSequence('Sequence A (e4, e5, Nf3)', seqA)
 const resultB = runSequence('Sequence B (Nf3, e5, e4)', seqB)
 
-console.log('Hashes match:', resultA.hash === resultB.hash)
+console.log('Hashes match:', resultA.hashHigh === resultB.hashHigh && resultA.hashLow === resultB.hashLow)
 
 // Cross-check against a from-scratch recompute of the final board
 // (side to move after 3 plies, starting White: White, Black, White moved → Black to move next)
 const recomputed = computeInitialHash(resultA.board, 'Black', resultA.target)
-console.log('Incremental vs from-scratch recompute match:', resultA.hash === recomputed)
+console.log('Incremental vs from-scratch recompute match:', resultA.hashHigh === recomputed.hash_high && resultA.hashLow === recomputed.hash_low)
 
 // Sequences C/D end on a double pawn push (e7-e5), so an en-passant key is
 // still live in the final hash. seqA/seqB above both end on the quiet Nf3,
@@ -87,7 +88,7 @@ const seqD = [
 const resultC = runSequence('Sequence C (Nf3, e4, e5) — ends on double push', seqC)
 const resultD = runSequence('Sequence D (e4, Nf3, e5) — ends on double push', seqD)
 
-console.log('EP-ending hashes match:', resultC.hash === resultD.hash)
+console.log('EP-ending hashes match:', resultC.hashHigh === resultD.hashHigh && resultC.hashLow === resultD.hashLow)
 
 const recomputedEp = computeInitialHash(resultC.board, 'Black', resultC.target)
-console.log('EP-ending incremental vs from-scratch recompute match:', resultC.hash === recomputedEp)
+console.log('EP-ending incremental vs from-scratch recompute match:', resultC.hashHigh === recomputedEp.hash_high && resultC.hashLow === recomputedEp.hash_low)

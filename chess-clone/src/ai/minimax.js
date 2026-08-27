@@ -41,7 +41,7 @@ function moveOrder(board, move){
       rook: 500,
       king: 20000
     }
-    
+
 
     let score = 0
     const attacker = board[move.from.row][move.from.col]
@@ -71,7 +71,7 @@ function moveOrder(board, move){
       return false
     }
 
-    
+
     // MVV-LVA: capturing is scored by (victim value - attacker value/10)
     if (victim){
       score += 1000 + (pieceValues[victim.piece] - pieceValues[attacker.piece] / 10)
@@ -117,28 +117,28 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
   const transpositionTable = new Map()
   const rootTurn = maximizingPlayer ? 'White' : 'Black'
   //Maybe feed FEN string to compute hash on starting board
-  const initialHash = computeInitialHash(board, rootTurn, enPassantTarget)
+  const { hash_high: initialHashHigh, hash_low: initialHashLow } = computeInitialHash(board, rootTurn, enPassantTarget)
 
   const startTime = performance.now()
 
-  function search(board, currentDepth, isMax, target, hash, alpha = -Infinity, beta = Infinity) {
-      // at the top of search(), right after the TT lookup block
-
+  function search(board, currentDepth, isMax, target, hashHigh, hashLow, alpha = -Infinity, beta = Infinity) {
     const originalAlpha = alpha
     const originalBeta = beta
 
-
     if (verifyHash){
       const playerTurn = isMax ? 'White' : 'Black'
-      const safetyHash = computeInitialHash(board, playerTurn, target)
+      const { hash_high: safetyHigh, hash_low: safetyLow } = computeInitialHash(board, playerTurn, target)
 
-      if (safetyHash !== hash){
-        throw new Error(`Hash desync at depth ${currentDepth}: incremental=${hash} recomputed=${safetyHash}`)
+      if (safetyHigh !== hashHigh || safetyLow !== hashLow){
+        throw new Error(`Hash desync at depth ${currentDepth}: incremental=(${hashHigh},${hashLow}) recomputed=(${safetyHigh},${safetyLow})`)
       }
     }
+
+    const ttKey = `${hashHigh}|${hashLow}`
+
     // 1. TT LOOKUP
     if (useTT) {
-      const cached = transpositionTable.get(hash)
+      const cached = transpositionTable.get(ttKey)
       if (cached && cached.depth >= currentDepth) {
         stats.transpositions++
         if (cached.flag === 'EXACT') return { score: cached.score, move: cached.bestMove }
@@ -182,10 +182,11 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
         const rightsBefore = zobristCastlingRights(board) //Were checking previous castling rights
         const undo = makeMoveInPlace(board, move.from.row, move.from.col, move.to.row, move.to.col, move.promotion)
         const rightsAfter = zobristCastlingRights(board) //Castling rights after
-        let newHash = updateHashForMove(hash, undo, prevEnPassantCol) 
-        newHash = updateCastlingHash(newHash, rightsBefore, rightsAfter)
 
-        const result = search(board, currentDepth - 1, false, epTarget, newHash, alpha, beta)
+        const afterMove = updateHashForMove(hashHigh, hashLow, undo, prevEnPassantCol)
+        const afterCastling = updateCastlingHash(afterMove.hash_high, afterMove.hash_low, rightsBefore, rightsAfter)
+
+        const result = search(board, currentDepth - 1, false, epTarget, afterCastling.hash_high, afterCastling.hash_low, alpha, beta)
         unmakeMove(board, undo)
 
         if (result.score > bestScore) {
@@ -206,9 +207,11 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
         const rightsBefore = zobristCastlingRights(board)
         const undo = makeMoveInPlace(board, move.from.row, move.from.col, move.to.row, move.to.col, move.promotion)
         const rightsAfter = zobristCastlingRights(board)
-        let newHash = updateHashForMove(hash, undo, prevEnPassantCol)
-        newHash = updateCastlingHash(newHash, rightsBefore, rightsAfter)
-        const result = search(board, currentDepth - 1, true, epTarget, newHash, alpha, beta)
+
+        const afterMove = updateHashForMove(hashHigh, hashLow, undo, prevEnPassantCol)
+        const afterCastling = updateCastlingHash(afterMove.hash_high, afterMove.hash_low, rightsBefore, rightsAfter)
+
+        const result = search(board, currentDepth - 1, true, epTarget, afterCastling.hash_high, afterCastling.hash_low, alpha, beta)
         unmakeMove(board, undo)
 
         if (result.score < bestScore) {
@@ -228,13 +231,13 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
       if (bestScore <= originalAlpha) flag = 'UPPERBOUND'
       else if (bestScore >= originalBeta) flag = 'LOWERBOUND'
 
-      transpositionTable.set(hash, { depth: currentDepth, score: bestScore, bestMove, flag })
+      transpositionTable.set(ttKey, { depth: currentDepth, score: bestScore, bestMove, flag })
     }
 
     return { score: bestScore, move: bestMove }
   }
 
-  const result = search(board, depth, maximizingPlayer, enPassantTarget, initialHash)
+  const result = search(board, depth, maximizingPlayer, enPassantTarget, initialHashHigh, initialHashLow)
 
   const endTime = performance.now()
   stats.timeMs = Math.round(endTime - startTime)
