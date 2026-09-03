@@ -21,7 +21,12 @@ function getAllMoves(board, color, enPassantTarget){
                     allMoves.push({
                         from: {row: r, col: c},
                         to: {row: move.row, col: move.col},
-                        isEnPassant: move.isEnPassant || false
+                        isEnPassant: move.isEnPassant || false,
+                        // findLegalMoves fans a promoting pawn out into one move per
+                        // choice. Dropping this collapses them back into four
+                        // identical queen-promotions, so underpromotion becomes
+                        // unreachable for the search.
+                        promotion: move.promotion
                     })
                 }
             }
@@ -91,6 +96,33 @@ function moveOrder(board, move){
 }
 
 
+// Mate scores are stored as MATE minus the ply-from-root at which the mate
+// occurs, so a faster mate scores higher. Anything within MATE_THRESHOLD of
+// ±MATE is treated as a mate score rather than an ordinary evaluation.
+export const MATE = 30000
+const MATE_THRESHOLD = 1000
+
+export function isMateScore(score){
+    return Math.abs(score) >= MATE - MATE_THRESHOLD
+}
+
+// A mate score is only meaningful relative to where it sits in the tree, but
+// the TT is keyed by position — and the same position can be reached at
+// different plies. So convert to "distance from THIS position" on store, and
+// back to root-relative on probe. Non-mate scores pass through untouched.
+function toTTScore(score, ply){
+    if (score >= MATE - MATE_THRESHOLD) return score + ply
+    if (score <= -MATE + MATE_THRESHOLD) return score - ply
+    return score
+}
+
+function fromTTScore(score, ply){
+    if (score >= MATE - MATE_THRESHOLD) return score - ply
+    if (score <= -MATE + MATE_THRESHOLD) return score + ply
+    return score
+}
+
+
 function nextEnPassantTarget(board, move){
     const piece = board[move.from.row][move.from.col]
     if (piece.piece === 'pawn' && Math.abs(move.to.row - move.from.row) === 2){
@@ -135,16 +167,18 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
     }
 
     const ttKey = `${hashHigh}|${hashLow}`
+    const ply = depth - currentDepth
 
     // 1. TT LOOKUP
     if (useTT) {
       const cached = transpositionTable.get(ttKey)
       if (cached && cached.depth >= currentDepth) {
         stats.transpositions++
-        if (cached.flag === 'EXACT') return { score: cached.score, move: cached.bestMove }
-        if (cached.flag === 'LOWERBOUND') alpha = Math.max(alpha, cached.score)
-        if (cached.flag === 'UPPERBOUND') beta = Math.min(beta, cached.score)
-        if (alpha >= beta) return { score: cached.score, move: cached.bestMove }
+        const cachedScore = fromTTScore(cached.score, ply)
+        if (cached.flag === 'EXACT') return { score: cachedScore, move: cached.bestMove }
+        if (cached.flag === 'LOWERBOUND') alpha = Math.max(alpha, cachedScore)
+        if (cached.flag === 'UPPERBOUND') beta = Math.min(beta, cachedScore)
+        if (alpha >= beta) return { score: cachedScore, move: cached.bestMove }
       }
     }
 
@@ -162,7 +196,9 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
       const inCheck = isKingInCheck(board, currentTurn, kingPos)
       if (inCheck) {
         stats.checkmatesFound++
-        const score = isMax ? -99999 - currentDepth : 99999 + currentDepth
+        // Scored by ply from root, so the same mate gets the same score
+        // regardless of what depth this search happens to be running at.
+        const score = isMax ? -MATE + ply : MATE - ply
         return { score, move: null }
       }
       return { score: 0, move: null }
@@ -231,7 +267,7 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
       if (bestScore <= originalAlpha) flag = 'UPPERBOUND'
       else if (bestScore >= originalBeta) flag = 'LOWERBOUND'
 
-      transpositionTable.set(ttKey, { depth: currentDepth, score: bestScore, bestMove, flag })
+      transpositionTable.set(ttKey, { depth: currentDepth, score: toTTScore(bestScore, ply), bestMove, flag })
     }
 
     return { score: bestScore, move: bestMove }

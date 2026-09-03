@@ -1,5 +1,6 @@
 import React from 'react'
 import './PerformancePanel.css'
+import { MATE, isMateScore } from '../ai/minimax.js'
 
 export function PerformancePanel({ stats }) {
   const {
@@ -24,8 +25,11 @@ export function PerformancePanel({ stats }) {
 
   // Format evaluation score into standard pawn units (+1.5, -0.8, etc.)
   const formatEval = (score) => {
-    if (Math.abs(score) > 90000) {
-      const movesToMate = Math.ceil((99999 - Math.abs(score)) / 2)
+    if (isMateScore(score)) {
+      // Score is MATE - plyFromRoot, so plies-to-mate recovers the distance.
+      // Two plies per full move; a mate on the side to move's own ply rounds up.
+      const pliesToMate = MATE - Math.abs(score)
+      const movesToMate = Math.ceil(pliesToMate / 2)
       return `Mate in ${movesToMate}`
     }
     const val = (score / 100).toFixed(2)
