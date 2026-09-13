@@ -22,10 +22,6 @@ function getAllMoves(board, color, enPassantTarget){
                         from: {row: r, col: c},
                         to: {row: move.row, col: move.col},
                         isEnPassant: move.isEnPassant || false,
-                        // findLegalMoves fans a promoting pawn out into one move per
-                        // choice. Dropping this collapses them back into four
-                        // identical queen-promotions, so underpromotion becomes
-                        // unreachable for the search.
                         promotion: move.promotion
                     })
                 }
@@ -92,6 +88,26 @@ function moveOrder(board, move){
     }
 
     return score
+
+}
+
+function captureMoves(board, color, enPassantTarget){
+    const allMoves = getAllMoves(board, color, enPassantTarget)
+    const attackMoves = []
+    //Need to filter out the moves for only capture moves
+    for (const move in allMoves){
+      const victim = board[move.to.row][move.to.col]
+      const isCapture = victim || enPassantTarget
+      if (isCapture){
+        attackMoves.push({
+          from: {row: move.from.row, col: move.from.col},
+          to: {row: move.to.row, col: move.to.col},
+          isEnPassant: move.isEnPassant,
+          promotion: move.promotion
+        })
+      }
+    }
+    return attackMoves
 
 }
 
@@ -185,7 +201,10 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
     stats.positionsEvaluated++
 
     if (currentDepth === 0) {
-      return { score: boardEvaluate(board), move: null }
+      const currentScore = boardEvaluate(board)
+      const attacks = captureMoves(board, rootTurn, enPassantTarget)
+      
+      // return { score: boardEvaluate(board), move: null }
     }
 
     const currentTurn = isMax ? 'White' : 'Black'
@@ -283,3 +302,6 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
 
   return { result, stats }
 }
+
+
+
