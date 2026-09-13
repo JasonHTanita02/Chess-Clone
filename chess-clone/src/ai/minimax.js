@@ -202,9 +202,25 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
 
     if (currentDepth === 0) {
       const currentScore = boardEvaluate(board)
-      const attacks = captureMoves(board, rootTurn, enPassantTarget)
-      
-      // return { score: boardEvaluate(board), move: null }
+
+      if (isMax) {
+        // White stands pat: it can already guarantee currentScore by declining
+        // to capture further. If that already meets or beats beta, black
+        // (the minimizer one level up) will never let this branch happen —
+        // cut off immediately.
+        if (currentScore >= beta) return { score: currentScore, move: null }
+        if (currentScore > alpha) alpha = currentScore
+      } else {
+        // Mirror for black: standing pat at currentScore already falls to or
+        // below alpha, so white (the maximizer above) has a better option
+        // elsewhere and will never steer into this branch.
+        if (currentScore <= alpha) return { score: currentScore, move: null }
+        if (currentScore < beta) beta = currentScore
+      }
+
+      // TODO: loop over captureMoves(board, currentTurn, target), recursing
+      // into each capture and comparing against alpha/beta, falling back to
+      // currentScore if no capture improves on it.
     }
 
     const currentTurn = isMax ? 'White' : 'Black'
