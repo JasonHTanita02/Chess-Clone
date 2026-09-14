@@ -33,16 +33,17 @@ function getAllMoves(board, color, enPassantTarget){
 
 
 
-function moveOrder(board, move){
-    const pieceValues = {
-      queen: 900,
-      pawn: 100,
-      knight: 320,
-      bishop: 330,
-      rook: 500,
-      king: 20000
-    }
+const PIECE_VALUES = {
+  queen: 900,
+  pawn: 100,
+  knight: 320,
+  bishop: 330,
+  rook: 500,
+  king: 20000
+}
 
+function moveOrder(board, move){
+    const pieceValues = PIECE_VALUES
 
     let score = 0
     const attacker = board[move.from.row][move.from.col]
@@ -95,9 +96,9 @@ function captureMoves(board, color, enPassantTarget){
     const allMoves = getAllMoves(board, color, enPassantTarget)
     const attackMoves = []
     //Need to filter out the moves for only capture moves
-    for (const move in allMoves){
+    for (const move of allMoves){
       const victim = board[move.to.row][move.to.col]
-      const isCapture = victim || enPassantTarget
+      const isCapture = victim || move.isEnPassant
       if (isCapture){
         attackMoves.push({
           from: {row: move.from.row, col: move.from.col},
@@ -201,6 +202,50 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
     stats.positionsEvaluated++
 
     if (currentDepth === 0) {
+      const side = isMax ? 'White' : 'Black'
+      const kingPos = findKing(board, side)
+      const inCheck = isKingInCheck(board, side, kingPos)
+
+      // Can't stand pat while in check — "do nothing" isn't a legal option,
+      // so every evasion has to be searched, not just captures.
+      if (inCheck) {
+        const evasions = getAllMoves(board, side, target)
+
+        if (evasions.length === 0) {
+          stats.checkmatesFound++
+          const score = isMax ? -MATE + ply : MATE - ply
+          return { score, move: null }
+        }
+
+        let bestScore = isMax ? -Infinity : Infinity
+
+        for (const move of evasions) {
+          const epTarget = nextEnPassantTarget(board, move)
+          const prevEnPassantCol = target ? target.col : null
+
+          const rightsBefore = zobristCastlingRights(board)
+          const undo = makeMoveInPlace(board, move.from.row, move.from.col, move.to.row, move.to.col, move.promotion)
+          const rightsAfter = zobristCastlingRights(board)
+
+          const afterMove = updateHashForMove(hashHigh, hashLow, undo, prevEnPassantCol)
+          const afterCastling = updateCastlingHash(afterMove.hash_high, afterMove.hash_low, rightsBefore, rightsAfter)
+
+          const result = search(board, 0, !isMax, epTarget, afterCastling.hash_high, afterCastling.hash_low, alpha, beta)
+          unmakeMove(board, undo)
+
+          if (isMax) {
+            if (result.score > bestScore) bestScore = result.score
+            alpha = Math.max(alpha, bestScore)
+          } else {
+            if (result.score < bestScore) bestScore = result.score
+            beta = Math.min(beta, bestScore)
+          }
+          if (alpha >= beta) break
+        }
+
+        return { score: bestScore, move: null }
+      }
+
       const currentScore = boardEvaluate(board)
 
       if (isMax) {
@@ -218,9 +263,49 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
         if (currentScore < beta) beta = currentScore
       }
 
-      // TODO: loop over captureMoves(board, currentTurn, target), recursing
-      // into each capture and comparing against alpha/beta, falling back to
-      // currentScore if no capture improves on it.
+      const attackMoves = captureMoves(board, side, target)
+      attackMoves.sort((a, b) => moveOrder(board, b) - moveOrder(board, a))
+
+      let bestScore = currentScore   // start at stand-pat, not Infinity — this is the "we can always decline" baseline
+      const DELTA_MARGIN = 200
+
+      for (const move of attackMoves) {
+        // Delta pruning: even in the best case (winning the captured piece
+        // outright, plus a safety margin for positional swings) this capture
+        // can't reach alpha/beta, so skip searching it. Exempt promotions —
+        // the promoted piece's value isn't captured material, so the same
+        // bound doesn't apply.
+        if (!move.promotion) {
+          const victim = board[move.to.row][move.to.col]
+          const victimValue = victim ? PIECE_VALUES[victim.piece] : PIECE_VALUES.pawn // en passant: victim is a pawn not on the `to` square
+          if (isMax && currentScore + victimValue + DELTA_MARGIN <= alpha) continue
+          if (!isMax && currentScore - victimValue - DELTA_MARGIN >= beta) continue
+        }
+
+        const epTarget = nextEnPassantTarget(board, move)
+        const prevEnPassantCol = target ? target.col : null
+
+        const rightsBefore = zobristCastlingRights(board)
+        const undo = makeMoveInPlace(board, move.from.row, move.from.col, move.to.row, move.to.col, move.promotion)
+        const rightsAfter = zobristCastlingRights(board)
+
+        const afterMove = updateHashForMove(hashHigh, hashLow, undo, prevEnPassantCol)
+        const afterCastling = updateCastlingHash(afterMove.hash_high, afterMove.hash_low, rightsBefore, rightsAfter)
+
+        const result = search(board, 0, !isMax, epTarget, afterCastling.hash_high, afterCastling.hash_low, alpha, beta)
+        unmakeMove(board, undo)
+
+        if (isMax) {
+          if (result.score > bestScore) bestScore = result.score
+          alpha = Math.max(alpha, bestScore)
+        } else {
+          if (result.score < bestScore) bestScore = result.score
+          beta = Math.min(beta, bestScore)
+        }
+        if (alpha >= beta) break
+      }
+
+      return { score: bestScore, move: null }
     }
 
     const currentTurn = isMax ? 'White' : 'Black'
