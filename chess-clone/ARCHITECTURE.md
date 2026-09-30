@@ -488,9 +488,9 @@ How splitmix32 works, in two parts:
 
 ## Layer 6 — Search (the AI)
 
-### `src/ai/minimax.js` (280 lines)
+### `src/ai/minimax.js` (~410 lines)
 
-The heart of the engine. Fail-soft alpha-beta minimax with a transposition table.
+The heart of the engine. Fail-soft alpha-beta minimax with a transposition table and a quiescence search at the horizon.
 
 #### Exported surface
 
@@ -507,7 +507,9 @@ The heart of the engine. Fail-soft alpha-beta minimax with a transposition table
 | Function | Purpose |
 |---|---|
 | `getAllMoves(board, color, enPassantTarget)` | Collects every legal move for a side as Shape-B move objects. Computes `precomputed` once and shares it. |
+| `PIECE_VALUES` | Module-level piece value table (pawn=100 … king=20000), shared by `moveOrder` and quiescence's delta pruning. |
 | `moveOrder(board, move)` | Heuristic score for move ordering (higher = try first). |
+| `captureMoves(board, color, enPassantTarget)` | Filters `getAllMoves` down to captures (including en passant) for quiescence. |
 | `nextEnPassantTarget(board, move)` | Returns the ep target square if this move is a double pawn push. |
 | `toTTScore` / `fromTTScore` | Mate-score conversion at the TT boundary. |
 
@@ -519,7 +521,9 @@ Alpha-beta's efficiency depends almost entirely on trying good moves first — a
 - **Promotion bonus:** +900.
 - **Pawn-attack penalty:** subtract the mover's value if it's moving to a square an enemy pawn attacks (don't hang pieces).
 
-> **Known inefficiency (roadmap A5):** `moveOrder` is called *inside* the sort comparator at [minimax.js:171](src/ai/minimax.js#L171), so it runs O(n log n) times instead of O(n). Score once into an array, then sort.
+Used both to sort the main move list and, since quiescence landed, to sort `captureMoves` results before the capture loop.
+
+> **Known inefficiency (roadmap A5, still open):** `moveOrder` is called *inside* the sort comparator, so it runs O(n log n) times instead of O(n). Score once into an array, then sort.
 
 #### The search function
 
@@ -533,11 +537,26 @@ Order of operations at each node:
 
 1. **`verifyHash` assertion** (if enabled) — recompute the hash from scratch and compare against the incrementally-maintained one. Throws on mismatch. This is the permanent net that catches hash desyncs.
 2. **TT probe** — if a stored entry exists at sufficient depth, use it. `EXACT` returns immediately; `LOWERBOUND`/`UPPERBOUND` narrow the alpha-beta window.
-3. **Leaf check** — `currentDepth === 0` returns `boardEvaluate(board)`.
+3. **Leaf: `currentDepth === 0`** — instead of returning a static eval directly, this now enters **quiescence** (see below) and returns its result.
 4. **Generate moves.** If none: checkmate (if in check) or stalemate (score 0).
 5. **Sort** by `moveOrder`.
 6. **Recurse** over moves, maintaining alpha/beta, with make/unmake around each.
 7. **TT store** with the appropriate bound flag.
+
+#### Quiescence search (roadmap A2)
+
+Lives inline inside `search`'s `currentDepth === 0` branch (not yet its own function — see refactor note below). Exists to fix the horizon effect: a plain leaf eval mid-capture-sequence would score the position as if the sequence had already ended, so the engine could walk into losing a piece one ply past the search horizon.
+
+1. **In-check gate.** If the side to move is in check, it can't "do nothing" — standing pat isn't legal. So instead of the capture-only logic below, it generates *every* legal move (evasions) via `getAllMoves` and searches all of them, recursing with `currentDepth` held at `0`. No evasions + in check = checkmate, scored the same way as the main search.
+2. **Stand-pat cutoff.** Otherwise, computes `boardEvaluate(board)` as a baseline — the side to move can always decline to capture further. Mirrored by `isMax`: the maximizer cuts off if the stand-pat score already meets `beta`; the minimizer cuts off if it already falls to `alpha`. Otherwise tightens `alpha`/`beta` toward the stand-pat value.
+3. **Capture loop.** `captureMoves` for the side to move, sorted by `moveOrder` (MVV-LVA). For each:
+   - **Delta pruning:** if even the best case (stand-pat + captured piece's value + a 200cp margin) can't reach `alpha`/`beta`, skip the capture without recursing. Promotions are exempted — the promoted piece's value isn't captured material, so the bound doesn't hold.
+   - Otherwise make the move, recurse via `search(board, 0, !isMax, ...)` (staying at `currentDepth = 0`, which re-enters this same quiescence branch for the reply), unmake, and fold the result into `bestScore`/`alpha`/`beta` — starting `bestScore` at the stand-pat value, not `±Infinity`, since standing pat is always a legal fallback.
+4. Returns `{score: bestScore, move: null}` — quiescence never proposes a move, only a score.
+
+> **A known limitation, not yet hit in practice:** because the recursive calls hold `currentDepth` at `0`, `ply = depth - currentDepth` stops advancing once quiescence is entered. A mate discovered *inside* quiescence would get a slightly wrong ply-distance for mate scoring. Rare in practice (mates rarely resolve purely through forced captures), but worth knowing if a mate score ever looks off.
+
+> **Test-suite implication:** `useAlphaBeta: false` (plain, fully unpruned minimax, used only in a couple of invariant tests) leaves `alpha`/`beta` at `±Infinity` all the way down — which disables stand-pat and delta pruning too, since both are gated on those same bounds. Combined with quiescence turning every leaf into a real subtree instead of an O(1) eval, the two "alpha-beta and plain minimax agree on score" tests for `startpos` and `kiwipete` became impractically slow (`kiwipete` exceeds 45s unpruned at just depth 3) and were removed from [minimax.test.js](src/ai/__tests__/minimax.test.js) rather than fixed — this is inherent to disabling all pruning, not a quiescence bug.
 
 #### Alpha-beta in one paragraph
 

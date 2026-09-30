@@ -48,6 +48,7 @@ export function makeMove(state, from, to){
 
     const legal = findLegalMoves(board, currentTurn, from.row, from.col, enPassantTarget)
     let isLegalMove = false
+    //Maybe use hash set for O(1) lookup, user input so maybe speed doesn't matter
     for (const move of legal){
         if (move.row === to.row && move.col === to.col){
             isLegalMove = true
@@ -89,7 +90,7 @@ export function makeMove(state, from, to){
     //Only increment fullMove counter if it was blacks turn.
     const nextFullMoveNumber = currentTurn === 'Black' ? fullMoveNumber + 1 : fullMoveNumber
 
-    //Use new board state to see if a pawn promotion occurs.
+    //Use new board state to see if a pawn promotion occurs. null if not other wise {row: row, col: col}
     const pending = pawnPromotion(newBoardState, currentTurn, to.row, to.col)
 
 
@@ -125,15 +126,11 @@ export function makeMove(state, from, to){
 
     //Checks if game is over
     const status = hasNoLegalMoves(newBoardState, nextTurn, nextEnPassantTarget)
-    //Only does pieces, castling, enPassantTargets TODO: Finish FEN String
     const key = serializePositionKey(newBoardState, nextTurn, nextEnPassantTarget)
-    // console.log("key: ", key)
 
     
-    //Adds old map values to new map
-    //Very expensive, garbage collection
-    //TODO: Refactor this eventually with use of bitboard/ do/undo move
-    const newPositionCounts = new Map (positionCounts)
+    
+    const newPositionCounts = new Map (positionCounts) // Clones old map of previous positions
 
     //If key doesnt exist, fallback to 0 and then add 1
     const newCount = (newPositionCounts.get(key) ?? 0) + 1
