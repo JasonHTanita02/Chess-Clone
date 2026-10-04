@@ -93,10 +93,33 @@ function getKingPstValue(r, c, phase) {
     return Math.round(midVal * phaseFactor + endVal * (1 - phaseFactor))
 }
 
+// Mop-up: in a won, simplified endgame the search can't see the mate yet, so give
+// it a gradient to follow — enemy king toward the edge, own king toward the enemy king.
+const MOPUP_MIN_LEAD = 500       // raw material lead before we call one side "winning"
+const MOPUP_MAX_LOSER = 500      // loser has at most a rook's worth of pieces left
+
+function centerDistance(r, c) {
+    // 0 on the four center squares, 6 in a corner
+    return Math.max(3 - c, c - 4) + Math.max(3 - r, r - 4)
+}
+
+function mopUpBonus(winnerKing, loserKing) {
+    const kingDist = Math.abs(winnerKing.r - loserKing.r) + Math.abs(winnerKing.c - loserKing.c) // 2 … 14
+    return 10 * centerDistance(loserKing.r, loserKing.c) + 4 * (14 - kingDist)
+}
+
 export function boardEvaluate(board) {
     let white = 0
     let black = 0
     let phase = 0
+
+    // Raw material (no PST) and pawn counts, for the mop-up gate
+    let whiteMaterial = 0
+    let blackMaterial = 0
+    let whitePawns = 0
+    let blackPawns = 0
+    let whiteKingSq = null  // real board coordinates (blackKingPos below is row-flipped for PST lookup)
+    let blackKingSq = null
 
     // Store King positions so we can evaluate them after computing phase
     let whiteKingPos = null
@@ -116,15 +139,21 @@ export function boardEvaluate(board) {
             if (piece.color === 'White') {
                 if (piece.piece !== 'king') {
                     white += pieceValues[piece.piece] + PST[piece.piece][r][c]
+                    whiteMaterial += pieceValues[piece.piece]
+                    if (piece.piece === 'pawn') whitePawns++
                 } else {
                     whiteKingPos = { r, c }
+                    whiteKingSq = { r, c }
                 }
             } else {
                 const blackRow = 7 - r
                 if (piece.piece !== 'king') {
                     black += pieceValues[piece.piece] + PST[piece.piece][blackRow][c]
+                    blackMaterial += pieceValues[piece.piece]
+                    if (piece.piece === 'pawn') blackPawns++
                 } else {
                     blackKingPos = { r: blackRow, c }
+                    blackKingSq = { r, c }
                 }
             }
         }
@@ -136,6 +165,16 @@ export function boardEvaluate(board) {
     }
     if (blackKingPos) {
         black += pieceValues.king + getKingPstValue(blackKingPos.r, blackKingPos.c, phase)
+    }
+
+    // Mop-up only when one side is clearly ahead and the other has no pawns and little left
+    if (whiteKingSq && blackKingSq) {
+        const lead = whiteMaterial - blackMaterial
+        if (lead >= MOPUP_MIN_LEAD && blackPawns === 0 && blackMaterial <= MOPUP_MAX_LOSER) {
+            white += mopUpBonus(whiteKingSq, blackKingSq)
+        } else if (-lead >= MOPUP_MIN_LEAD && whitePawns === 0 && whiteMaterial <= MOPUP_MAX_LOSER) {
+            black += mopUpBonus(blackKingSq, whiteKingSq)
+        }
     }
 
     return white - black

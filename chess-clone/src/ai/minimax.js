@@ -43,32 +43,31 @@ const PIECE_VALUES = {
   king: 20000
 }
 
+function pawnAttacking(board, move, color) {
+    const enemyColor = color === 'White' ? 'Black' : 'White'
+
+    const enemyPawnRow = enemyColor === 'White' ? move.to.row + 1 : move.to.row - 1
+
+    if (enemyPawnRow < 0 || enemyPawnRow > 7) return false
+
+    const cols = [move.to.col - 1, move.to.col + 1]
+
+    for (const c of cols) {
+        if (c < 0 || c > 7) continue
+        const square = board[enemyPawnRow][c]
+        if (square && square.piece === 'pawn' && square.color === enemyColor) {
+            return true
+        }
+    }
+    return false
+}
+
 function moveOrder(board, move){
     const pieceValues = PIECE_VALUES
 
     let score = 0
     const attacker = board[move.from.row][move.from.col]
     const victim = board[move.to.row][move.to.col]
-
-
-    function pawnAttacking(board, move, color) {
-      const enemyColor = color === 'White' ? 'Black' : 'White'
-
-      const enemyPawnRow = enemyColor === 'White' ? move.to.row + 1 : move.to.row - 1
-
-      if (enemyPawnRow < 0 || enemyPawnRow > 7) return false
-
-      const cols = [move.to.col - 1, move.to.col + 1]
-
-      for (const c of cols) {
-          if (c < 0 || c > 7) continue
-          const square = board[enemyPawnRow][c]
-          if (square && square.piece === 'pawn' && square.color === enemyColor) {
-              return true
-          }
-      }
-      return false
-    }
 
 
     // MVV-LVA: capturing is scored by (victim value - attacker value/10)
@@ -87,6 +86,13 @@ function moveOrder(board, move){
 
     return score
 
+}
+
+// Score each move once, then sort. Calling moveOrder inside the comparator
+// would re-score both moves on every comparison (O(n log n) calls instead of O(n)).
+function orderMoves(board, moves){
+    for (const move of moves) move.score = moveOrder(board, move)
+    moves.sort((a, b) => b.score - a.score)
 }
 
 function captureMoves(board, color, enPassantTarget){
@@ -248,7 +254,7 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
     }
 
     const attackMoves = captureMoves(board, side, target)
-    attackMoves.sort((a,b) => moveOrder(board, b) - moveOrder(board, a))
+    orderMoves(board, attackMoves)
     
     let bestScore = currentScore // Starts at standpat
     const DELTA_MARGIN = 200
@@ -345,7 +351,7 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
     seen.add(ttKey)
     
 
-    legalMoves.sort((a, b) => moveOrder(board, b) - moveOrder(board, a))
+    orderMoves(board, legalMoves)
 
     let bestMove = null
     let bestScore
