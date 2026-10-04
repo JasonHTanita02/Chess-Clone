@@ -4,6 +4,7 @@ import { findLegalMoves, hasNoLegalMoves } from './legalMoves.js'
 import { isKingInCheck } from './check.js'
 import { pawnPromotion, applyPromotion } from './promotion.js'
 import { serializePositionKey } from './fen.js'
+import { isInsufficientMaterial } from './draw.js'
 
 const flipTurn = { White: 'Black', Black: 'White' }
 
@@ -144,6 +145,9 @@ export function makeMove(state, from, to){
     }
     if (status === 'PLAYING' && newCount >= 3) {
         finalStatus = 'DRAW_REPETITION'
+    }
+    if (status === 'PLAYING' && isInsufficientMaterial(newBoardState)) {
+        finalStatus = 'DRAW_INSUFFICIENT'
     }
 
     //Returns new state

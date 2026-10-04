@@ -4,6 +4,7 @@ import { PerformancePanel } from './components/PerformancePanel.jsx'
 import { SetupModal } from './components/SetupModal.jsx' // Don't forget to import SetupModal!
 import { pieces } from './pieces/pieceComponents.jsx'
 import { minimaxWithStats } from './ai/minimax.js'
+import { computeInitialHash } from './engine/zobrist.js'
 
 import { createInitialGameState, makeMove, resolvePromotion, pushToHistory, undo } from './engine/gameState.js'
 import { findLegalMoves } from './engine/legalMoves.js'
@@ -29,13 +30,14 @@ export function CreateBoard() {
     const [aiStats, setAiStats] = useState(null)
 
     const gameState = history[historyIndex]
-    const { board, currentTurn, status, enPassantTarget, pendingPromotion, lastMove } = gameState
+    const { board, currentTurn, status, enPassantTarget, pendingPromotion, lastMove, halfMoveClock } = gameState
 
     const gameOverMessages = {
         CHECKMATE: `Checkmate! ${currentTurn === 'White' ? 'Black' : 'White'} Wins!`,
         STALEMATE: 'Stalemate! The game ends in a Draw.',
         DRAW_FIFTY_MOVE: 'Fifty-move rule reached — the game ends in a Draw.',
-        DRAW_REPETITION: 'Position repeated 3 times — the game ends in a Draw.'
+        DRAW_REPETITION: 'Position repeated 3 times — the game ends in a Draw.',
+        DRAW_INSUFFICIENT: 'Insufficient material — the game ends in a Draw.'
     }
 
     // Start Match Handler
@@ -140,9 +142,17 @@ export function CreateBoard() {
     const isAiTurn = isAiVsAi || currentTurn === 'Black'
     if (!isAiTurn) return
 
+    
+    
     const timer = setTimeout(() => {
+        const gameHashes = []
+        for (let i = historyIndex - 1; i >= 0 && historyIndex - i <= halfMoveClock; i--) {
+            const s = history[i]
+            const { hash_high, hash_low } = computeInitialHash(s.board, s.currentTurn, s.enPassantTarget)
+            gameHashes.push(`${hash_high}|${hash_low}`)
+        }
         const isMaximizing = currentTurn === 'White'
-        const { result, stats } = minimaxWithStats(board, 6, isMaximizing, enPassantTarget)
+        const { result, stats } = minimaxWithStats(board, 6, isMaximizing, enPassantTarget, {gameHashes, halfMoveClock})
         setAiStats(stats)
         if (result && result.move) {
             tryMove(result.move.from, result.move.to)

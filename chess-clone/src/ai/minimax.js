@@ -3,6 +3,7 @@ import { findLegalMoves} from '../engine/legalMoves.js'
 import { findKing, isKingInCheck, getPinnedSquares } from '../engine/check.js'
 import {makeMoveInPlace, unmakeMove} from '../engine/moveMutation.js'
 import { computeInitialHash, updateHashForMove, updateCastlingHash, zobristCastlingRights} from '../engine/zobrist.js'
+import { isInsufficientMaterial } from '../engine/draw.js'
 
 function getAllMoves(board, color, enPassantTarget){
     const kingPos = findKing(board, color)
@@ -163,13 +164,15 @@ function playMove(board, move, target, hashHigh, hashLow){
     undo,
     epTarget,
     hash_high : afterCastling.hash_high,
-    hash_low: afterCastling.hash_low
+    hash_low: afterCastling.hash_low,
+    resetsClock: undo.capturedPiece !== null || undo.movedPiece.piece === 'pawn' || undo.promoted === true
   }
 }
 
 
 export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget = null, options = {}) {
-  const { useAlphaBeta = true, useTT = true, verifyHash = false } = options
+  const { useAlphaBeta = true, useTT = true, verifyHash = false, gameHashes = [], halfMoveClock = 0 } = options
+  const seen = new Set(gameHashes) 
   const stats = {
     depth,
     positionsEvaluated: 0,
@@ -187,7 +190,7 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
 
   const startTime = performance.now()
 
-  function quiescience(board, isMaximizer, target, ply, hashHigh, hashLow, alpha, beta){
+  function quiescience(board, isMaximizer, target, ply, hashHigh, hashLow, halfMove, alpha, beta){
     const side = isMaximizer ? 'White' : 'Black'
     const kingPos = findKing(board, side)
     const inCheck = isKingInCheck(board, side, kingPos)
@@ -196,6 +199,7 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
       const evasions = getAllMoves(board, side, target)
       
       if (evasions.length === 0){
+        stats.checkmatesFound++
         const score = isMaximizer ? -MATE + ply : MATE - ply
         return {
           score,
@@ -205,7 +209,7 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
       let bestScore = isMaximizer ? -Infinity : Infinity
       for (const move of evasions){
         const play = playMove(board, move, target, hashHigh, hashLow)
-        const result = search(board, 0, !isMaximizer, play.epTarget, play.hash_high, play.hash_low, alpha, beta)
+        const result = search(board, 0, !isMaximizer, play.epTarget, play.hash_high, play.hash_low, play.resetsClock ? 0 : halfMove + 1, alpha, beta)
         unmakeMove(board, play.undo)
 
         if (isMaximizer){
@@ -259,7 +263,7 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
       }
 
       const play = playMove(board, move, target, hashHigh, hashLow)
-      const result = search(board, 0, !isMaximizer, play.epTarget, play.hash_high, play.hash_low, alpha, beta)
+      const result = search(board, 0, !isMaximizer, play.epTarget, play.hash_high, play.hash_low, 0, alpha, beta)
       unmakeMove(board, play.undo)
 
       if (isMaximizer){
@@ -277,7 +281,7 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
     return {score: bestScore, move: null}
   }
 
-  function search(board, currentDepth, isMax, target, hashHigh, hashLow, alpha = -Infinity, beta = Infinity) {
+  function search(board, currentDepth, isMax, target, hashHigh, hashLow, halfMove, alpha = -Infinity, beta = Infinity) {
     const originalAlpha = alpha
     const originalBeta = beta
 
@@ -293,11 +297,21 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
     const ttKey = `${hashHigh}|${hashLow}`
     const ply = depth - currentDepth
 
+    // Material only becomes insufficient right after a capture, which resets halfMove to 0
+    if (ply > 0 && (halfMove >= 100 || seen.has(ttKey) || (halfMove === 0 && isInsufficientMaterial(board)))){
+      return {
+        score: 0,
+        move: null
+      }
+    }
+
+
+
     // 1. TT LOOKUP
     if (useTT) {
       const cached = transpositionTable.get(ttKey)
       if (cached && cached.depth >= currentDepth) {
-        // stats.transpositions++
+        stats.transpositions++
         const cachedScore = fromTTScore(cached.score, ply)
         if (cached.flag === 'EXACT') return { score: cachedScore, move: cached.bestMove }
         if (cached.flag === 'LOWERBOUND') alpha = Math.max(alpha, cachedScore)
@@ -309,7 +323,7 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
     stats.positionsEvaluated++
 
     if (currentDepth === 0) {
-      return quiescience(board, isMax, target, ply, hashHigh, hashLow, alpha, beta)
+      return quiescience(board, isMax, target, ply, hashHigh, hashLow, halfMove, alpha, beta)
     }
 
     const currentTurn = isMax ? 'White' : 'Black'
@@ -319,7 +333,7 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
       const kingPos = findKing(board, currentTurn)
       const inCheck = isKingInCheck(board, currentTurn, kingPos)
       if (inCheck) {
-        // stats.checkmatesFound++
+        stats.checkmatesFound++
         // Scored by ply from root, so the same mate gets the same score
         // regardless of what depth this search happens to be running at.
         const score = isMax ? -MATE + ply : MATE - ply
@@ -327,6 +341,9 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
       }
       return { score: 0, move: null }
     }
+
+    seen.add(ttKey)
+    
 
     legalMoves.sort((a, b) => moveOrder(board, b) - moveOrder(board, a))
 
@@ -338,7 +355,7 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
       for (const move of legalMoves) {
         const play = playMove(board, move, target, hashHigh, hashLow)
 
-        const result = search(board, currentDepth - 1, false, play.epTarget, play.hash_high, play.hash_low, alpha, beta)
+        const result = search(board, currentDepth - 1, false, play.epTarget, play.hash_high, play.hash_low, play.resetsClock ? 0 : halfMove + 1, alpha, beta)
         unmakeMove(board, play.undo)
 
         if (result.score > bestScore) {
@@ -356,7 +373,7 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
 
         const play = playMove(board, move, target, hashHigh, hashLow)
         
-        const result = search(board, currentDepth - 1, true, play.epTarget, play.hash_high, play.hash_low, alpha, beta)
+        const result = search(board, currentDepth - 1, true, play.epTarget, play.hash_high, play.hash_low, play.resetsClock ? 0 : halfMove + 1, alpha, beta)
         unmakeMove(board, play.undo)
 
         if (result.score < bestScore) {
@@ -370,6 +387,8 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
       }
     }
 
+    seen.delete(ttKey)
+
     // 2. TT STORE — flag determined by comparing bestScore to the ORIGINAL window
     if (useTT) {
       let flag = 'EXACT'
@@ -382,7 +401,7 @@ export function minimaxWithStats(board, depth, maximizingPlayer, enPassantTarget
     return { score: bestScore, move: bestMove }
   }
 
-  const result = search(board, depth, maximizingPlayer, enPassantTarget, initialHashHigh, initialHashLow)
+  const result = search(board, depth, maximizingPlayer, enPassantTarget, initialHashHigh, initialHashLow, halfMoveClock)
 
   const endTime = performance.now()
   stats.timeMs = Math.round(endTime - startTime)
